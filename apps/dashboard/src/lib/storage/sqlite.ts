@@ -31,7 +31,7 @@ import {
   utcDayIndex,
   utcDayKey,
   type VisitorDayObservation
-} from "./stats.js";
+} from "./stats";
 import type {
   DailyTrendPoint,
   ErrorGroupDetail,
@@ -50,7 +50,7 @@ import type {
   TimeRangeQuery,
   TraceSpanNode,
   TraceWaterfall
-} from "./types.js";
+} from "./types";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS events (

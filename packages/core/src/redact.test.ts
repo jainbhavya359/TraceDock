@@ -5,8 +5,8 @@ import {
   redactHeaders,
   redactString,
   redactValue
-} from "./redact.js";
-import { TRACEDOCK_PROTOCOL_VERSION, validateEvent, type ErrorEvent } from "./schema.js";
+} from "./redact";
+import { TRACEDOCK_PROTOCOL_VERSION, validateEvent, type ErrorEvent } from "./schema";
 
 describe("redaction engine", () => {
   it("redacts nested sensitive keys while preserving harmless metadata", () => {

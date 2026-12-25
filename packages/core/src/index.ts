@@ -8,10 +8,10 @@
  */
 export const TRACEDOCK_CORE_VERSION = "0.1.0";
 
-export * from "./ids.js";
-export * from "./schema.js";
-export * from "./redact.js";
-export * from "./fingerprint.js";
-export * from "./sampler.js";
-export * from "./batcher.js";
-export * from "./transport.js";
+export * from "./ids";
+export * from "./schema";
+export * from "./redact";
+export * from "./fingerprint";
+export * from "./sampler";
+export * from "./batcher";
+export * from "./transport";

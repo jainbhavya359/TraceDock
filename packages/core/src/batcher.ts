@@ -10,7 +10,7 @@
  * 3. Timers are `.unref?.()`-ed in Node so background telemetry never prevents
  *    short-lived CLI scripts or serverless workers from exiting.
  */
-import type { TelemetryEvent } from "./schema.js";
+import type { TelemetryEvent } from "./schema";
 
 export type BatchSender = (events: TelemetryEvent[]) => Promise<boolean>;
 

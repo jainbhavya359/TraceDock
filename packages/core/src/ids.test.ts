@@ -8,7 +8,7 @@ import {
   isValidSpanId,
   isValidTraceId,
   parseTraceparent
-} from "./ids.js";
+} from "./ids";
 
 function makeHeaders(entries: Record<string, string>) {
   const lower = new Map(Object.entries(entries).map(([k, v]) => [k.toLowerCase(), v]));

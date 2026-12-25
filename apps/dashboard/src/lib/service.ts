@@ -13,10 +13,10 @@ import {
   authenticateRead,
   isOriginAllowed,
   type TokenBucketRateLimiter
-} from "./auth.js";
-import type { DashboardConfig } from "./config.js";
-import { MS_PER_DAY } from "./storage/stats.js";
-import type { TelemetryStore, TimeRangeQuery } from "./storage/types.js";
+} from "./auth";
+import type { DashboardConfig } from "./config";
+import { MS_PER_DAY } from "./storage/stats";
+import type { TelemetryStore, TimeRangeQuery } from "./storage/types";
 
 export interface ServiceDeps {
   store: TelemetryStore;

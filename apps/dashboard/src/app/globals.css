@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+:root {
+  --td-bg: #090d14;
+  --td-surface: #0f1622;
+  --td-surface-hover: #141e2e;
+  --td-border: #1e2a3d;
+  --td-text: #e6edf7;
+  --td-muted: #8b9bb4;
+  --td-accent: #38bdf8;
+  --td-accent-soft: rgba(56, 189, 248, 0.12);
+}
+
+html,
+body {
+  background: var(--td-bg);
+  color: var(--td-text);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.td-card {
+  background: var(--td-surface);
+  border: 1px solid var(--td-border);
+  border-radius: 12px;
+}
+
+.td-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+/* Refined dark scrollbars for trace waterfalls and stack traces */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b1019;
+}
+::-webkit-scrollbar-thumb {
+  background: #23324a;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #304564;
+}

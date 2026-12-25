@@ -11,7 +11,7 @@
  * A `400` (schema error), `401`/`403` (bad API key), or `413` (payload too large)
  * will fail identically on retry. Retrying them only amplifies bad traffic.
  */
-import { TRACEDOCK_PROTOCOL_VERSION, type IngestBatch, type TelemetryEvent } from "./schema.js";
+import { TRACEDOCK_PROTOCOL_VERSION, type IngestBatch, type TelemetryEvent } from "./schema";
 
 export type CircuitState = "closed" | "open" | "half-open";
 

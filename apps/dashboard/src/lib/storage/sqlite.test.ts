@@ -6,8 +6,8 @@ import {
   type SpanEvent,
   type VitalEvent
 } from "@tracedock/core";
-import { SqliteTelemetryStore } from "./sqlite.js";
-import { MS_PER_DAY } from "./stats.js";
+import { SqliteTelemetryStore } from "./sqlite";
+import { MS_PER_DAY } from "./stats";
 
 const BASE_DAY = 20_000 * MS_PER_DAY;
 

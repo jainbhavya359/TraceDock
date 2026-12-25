@@ -4,7 +4,7 @@ import {
   computeImpactCorrelation,
   computeRetentionCohorts,
   percentile
-} from "./stats.js";
+} from "./stats";
 
 describe("stats math helpers", () => {
   it("computes true linear-interpolated percentiles without mutating input", () => {

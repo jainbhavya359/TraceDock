@@ -11,7 +11,7 @@
  * latency spikes. Always keeping errors and spans over `slowSpanThresholdMs`
  * guarantees rare production bugs stay visible while healthy traffic shrinks.
  */
-import type { TelemetryEvent } from "./schema.js";
+import type { TelemetryEvent } from "./schema";
 
 export interface SamplerConfig {
   /** Fraction of healthy traces to keep in [0, 1]. Default: 1 (keep all). */

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EventBatcher } from "./batcher.js";
-import { TRACEDOCK_PROTOCOL_VERSION, type CustomEvent } from "./schema.js";
+import { EventBatcher } from "./batcher";
+import { TRACEDOCK_PROTOCOL_VERSION, type CustomEvent } from "./schema";
 
 function evt(n: number): CustomEvent {
   return {

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { REDACTED, TRACEDOCK_PROTOCOL_VERSION, type IngestBatch } from "@tracedock/core";
-import { TokenBucketRateLimiter } from "./auth.js";
-import type { DashboardConfig } from "./config.js";
-import { handleIngest, handleQuery } from "./service.js";
-import { SqliteTelemetryStore } from "./storage/sqlite.js";
+import { TokenBucketRateLimiter } from "./auth";
+import type { DashboardConfig } from "./config";
+import { handleIngest, handleQuery } from "./service";
+import { SqliteTelemetryStore } from "./storage/sqlite";
 
 function makeConfig(overrides: Partial<DashboardConfig> = {}): DashboardConfig {
   return {

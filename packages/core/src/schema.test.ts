@@ -5,7 +5,7 @@ import {
   validateBatch,
   validateEvent,
   type SpanEvent
-} from "./schema.js";
+} from "./schema";
 
 function validSpan(overrides: Partial<SpanEvent> = {}): SpanEvent {
   return {

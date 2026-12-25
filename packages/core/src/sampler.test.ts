@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isTraceSampled, shouldSampleEvent } from "./sampler.js";
-import { TRACEDOCK_PROTOCOL_VERSION, type ErrorEvent, type SpanEvent } from "./schema.js";
+import { isTraceSampled, shouldSampleEvent } from "./sampler";
+import { TRACEDOCK_PROTOCOL_VERSION, type ErrorEvent, type SpanEvent } from "./schema";
 
 function span(overrides: Partial<SpanEvent> = {}): SpanEvent {
   return {

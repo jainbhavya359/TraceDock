@@ -3,7 +3,7 @@ import {
   computeErrorFingerprint,
   extractTopFrames,
   normalizeErrorMessage
-} from "./fingerprint.js";
+} from "./fingerprint";
 
 describe("error fingerprinting", () => {
   it("normalizes dynamic IDs, UUIDs, ObjectIds, emails, IPs, URLs, and numbers", () => {

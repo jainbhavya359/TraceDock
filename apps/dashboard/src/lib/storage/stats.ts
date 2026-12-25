@@ -7,7 +7,7 @@
  * 2. Pure functions make edge cases (empty arrays, single-sample cohorts,
  *    future-day offsets) trivial to unit-test independently of storage.
  */
-import type { ImpactCorrelationBucket, RetentionCohort, RetentionDayPoint } from "./types.js";
+import type { ImpactCorrelationBucket, RetentionCohort, RetentionDayPoint } from "./types";
 
 export const MS_PER_DAY = 86_400_000;
 export const DEFAULT_RETENTION_OFFSETS = [0, 1, 3, 7, 14, 30];

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { HttpTransport } from "./transport.js";
-import { TRACEDOCK_PROTOCOL_VERSION, type CustomEvent } from "./schema.js";
+import { HttpTransport } from "./transport";
+import { TRACEDOCK_PROTOCOL_VERSION, type CustomEvent } from "./schema";
 
 const sampleEvent: CustomEvent = {
   v: TRACEDOCK_PROTOCOL_VERSION,

@@ -7,7 +7,7 @@
  * as a default-on pipeline stage prevents accidental leaks from `...metadata`
  * spreads or uncaught error messages.
  */
-import type { TelemetryAttributes, TelemetryEvent, TelemetryValue } from "./schema.js";
+import type { TelemetryAttributes, TelemetryEvent, TelemetryValue } from "./schema";
 
 export const REDACTED = "[REDACTED]";
 
