@@ -1,0 +1,10 @@
+{
+  "name": "@tracedock/demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone sample application demonstrating TraceDock errors, slow DB spans, and retention correlation.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

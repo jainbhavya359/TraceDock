@@ -1,0 +1,10 @@
+{
+  "name": "@tracedock/dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Integrated ingestion API, query API, local-first SQLite storage adapter, and observability dashboard UI.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

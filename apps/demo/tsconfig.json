@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@tracedock/core": ["../../packages/core/src/index.ts"],
+      "@tracedock/node": ["../../packages/node/src/index.ts"],
+      "@tracedock/nextjs": ["../../packages/nextjs/src/index.ts"],
+      "@tracedock/browser": ["../../packages/browser/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}
