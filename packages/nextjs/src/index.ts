@@ -1,10 +1,6 @@
 /**
- * @tracedock/nextjs — Next.js App Router adapter.
- *
- * Solves serverless telemetry loss via Next.js `after()` flushing and links
- * Mongoose / outbound `fetch` spans directly to the active request `trace_id`.
- *
- * Full implementation lands in Phase 5.
+ * @tracedock/nextjs — Next.js App Router telemetry adapter.
  */
-export { TRACEDOCK_PROTOCOL_VERSION } from "@tracedock/core";
-export const TRACEDOCK_NEXTJS_VERSION = "0.1.0";
+export * from "./withTelemetry.js";
+export * from "./mongoose.js";
+export * from "./fetch.js";
