@@ -18,6 +18,8 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
+    "seed": "tsup --config scripts/tsup.config.ts && node scripts/dist/seed.js",
+    "demo": "tsup --config apps/demo/tsup.config.ts && node apps/demo/dist/server.js",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "devDependencies": {

@@ -23,6 +23,7 @@ export default tseslint.config(
       "**/.next/**",
       "**/node_modules/**",
       "**/coverage/**",
+      "skills/**",
       "data/**",
       "*.db",
       "*.db-*"
