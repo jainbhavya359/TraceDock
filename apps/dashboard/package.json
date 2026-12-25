@@ -4,6 +4,9 @@
   "private": true,
   "description": "Integrated ingestion API, query API, local-first SQLite storage adapter, and observability dashboard UI.",
   "type": "module",
+  "dependencies": {
+    "@tracedock/core": "0.1.0"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   }
