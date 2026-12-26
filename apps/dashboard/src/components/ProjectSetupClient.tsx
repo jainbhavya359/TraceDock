@@ -62,15 +62,20 @@ export function ProjectSetupClient({
   const keyDisplay = freshKey ?? `${project.keyPrefix}••••••••••••`;
 
   const snippets = {
-    nextjs: `// src/instrumentation.ts — zero-wrapper auto-tracing for all /api/* routes!
+    nextjs: `// 1) src/instrumentation.ts — auto-traces /api/* on Node servers (local, Docker, Railway)
 import { connectTraceDock } from "@tracedock-dev/nextjs";
-export const register = connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
-export { onRequestError } from "@tracedock-dev/nextjs"; // optional: unhandled server errors
+export const register = connectTraceDock({
+  key: process.env.TRACEDOCK_KEY!,
+  endpoint: process.env.TRACEDOCK_ENDPOINT,
+  service: "my-next-app"
+});
+export { onRequestError } from "@tracedock-dev/nextjs";
 
-// Optional: attach Mongoose ONCE in src/lib/db.ts for DB query waterfalls
-import mongoose from "mongoose";
-import { attachMongooseTelemetry } from "@tracedock-dev/nextjs";
-attachMongooseTelemetry(mongoose);`,
+// 2) On Vercel Serverless: wrap API routes with withTelemetry so spans flush via after()
+import { withTelemetry } from "@tracedock-dev/nextjs";
+export const GET = withTelemetry(async (req) => {
+  return Response.json({ ok: true });
+}, { route: "/api/example" });`,
     node: `// server.ts — zero-wrapper HTTP auto-tracing is enabled by default!
 import { connectTraceDock } from "@tracedock-dev/node";
 connectTraceDock({ key: process.env.TRACEDOCK_KEY! });`,

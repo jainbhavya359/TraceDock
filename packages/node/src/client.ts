@@ -51,7 +51,12 @@ export const DEFAULT_TRACEDOCK_ENDPOINT = "http://localhost:3001/api/v1/ingest";
 function resolveDefaultService(service?: string): string {
   if (service && service.trim()) return service.trim();
   if (typeof process !== "undefined") {
-    return process.env.TRACEDOCK_SERVICE || process.env.npm_package_name || "node-app";
+    return (
+      process.env.TRACEDOCK_SERVICE ||
+      process.env.VERCEL_PROJECT_NAME ||
+      process.env.npm_package_name ||
+      "node-app"
+    );
   }
   return "node-app";
 }

@@ -232,6 +232,10 @@ export function installAutoHttpTracing(options: AutoHttpTracingOptions = {}): bo
             // Zero host-app impact.
           }
           span.end();
+          // Serverless runtimes (e.g. Vercel) freeze background timers once the response completes.
+          if (typeof process !== "undefined" && process.env.VERCEL) {
+            void client.flush();
+          }
         };
 
         res.once("finish", finish);

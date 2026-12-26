@@ -50,19 +50,29 @@ NEXT_PUBLIC_TRACEDOCK_ENDPOINT=https://trace-dock.vercel.app/api/v1/ingest
 
 ### Step 4 — Wire up your app
 
-#### A. Server API auto-tracing — `src/instrumentation.ts`
-Traces **every `/api/*` route automatically** with normalized paths (e.g. `/api/orders/[id]`)—no need to wrap individual `route.ts` files.
+#### A. Server telemetry — `src/instrumentation.ts`
+Auto-traces every `/api/*` route on Node servers (local `next dev`, `next start`, Docker, Railway, Render, VPS) with normalized paths like `/api/orders/[id]`, and sends an instant `Connected` ping:
 ```ts
 import { connectTraceDock } from "@tracedock-dev/nextjs";
 
 export const register = connectTraceDock({
   key: process.env.TRACEDOCK_KEY!,
-  endpoint: process.env.TRACEDOCK_ENDPOINT
+  endpoint: process.env.TRACEDOCK_ENDPOINT,
+  service: "my-next-app"
 });
 
 // Optional (Next.js 15+): capture unhandled server/render errors automatically
 export { onRequestError } from "@tracedock-dev/nextjs";
 ```
+
+> **Deployed on Vercel Serverless?** Vercel's Lambda bridge bypasses Node's `http.Server` and freezes background timers after responses end. Wrap API routes with `withTelemetry(...)` so spans are captured directly inside the route handler and flushed via Next.js `after()` (it safely reuses the auto-traced root span locally with zero duplicates):
+> ```ts
+> import { withTelemetry } from "@tracedock-dev/nextjs";
+>
+> export const GET = withTelemetry(async (req) => {
+>   return Response.json({ ok: true });
+> }, { route: "/api/orders" });
+> ```
 
 #### B. Keep server SDKs external — `next.config.ts` *(recommended)*
 ```ts
