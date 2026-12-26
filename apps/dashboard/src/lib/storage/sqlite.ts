@@ -340,7 +340,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  insertEvents(events: TelemetryEvent[], projectId: string | null = null): number {
+  async insertEvents(events: TelemetryEvent[], projectId: string | null = null): Promise<number> {
     if (events.length === 0) return 0;
 
     const insertEventStmt = this.db.prepare(`
@@ -505,7 +505,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     }
 
     if (projectId && (inserted > 0 || sawServer || sawBrowser)) {
-      this.recordProjectHeartbeat(projectId, {
+      await this.recordProjectHeartbeat(projectId, {
         tsMs: latestTs || Date.now(),
         hasServer: sawServer,
         hasBrowser: sawBrowser
@@ -515,7 +515,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return inserted;
   }
 
-  getServices(projectId?: string): string[] {
+  async getServices(projectId?: string): Promise<string[]> {
     if (projectId) {
       const rows = this.db
         .prepare("SELECT DISTINCT service FROM events WHERE project_id = ? ORDER BY service ASC")
@@ -528,7 +528,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return rows.map((r) => r.service);
   }
 
-  getOverview(query: TimeRangeQuery): OverviewMetrics {
+  async getOverview(query: TimeRangeQuery): Promise<OverviewMetrics> {
     const scope = this.buildScopeClause(query);
     const params = [query.fromMs, query.toMs, ...scope.params];
 
@@ -559,7 +559,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
       )
       .get(...params) as { sessions: number; visitors: number } | undefined;
 
-    const cohorts = this.getRetentionCohorts(query, [0, 1, 7]);
+    const cohorts = await this.getRetentionCohorts(query, [0, 1, 7]);
     const d1 = aggregateCohortOffset(cohorts, 1);
     const d7 = aggregateCohortOffset(cohorts, 7);
 
@@ -579,7 +579,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  getRouteMetrics(query: TimeRangeQuery): RouteMetric[] {
+  async getRouteMetrics(query: TimeRangeQuery): Promise<RouteMetric[]> {
     const scope = this.buildScopeClause(query);
     const params = [query.fromMs, query.toMs, ...scope.params];
 
@@ -713,7 +713,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return metrics.sort((a, b) => b.p95Ms - a.p95Ms);
   }
 
-  getRecentTraces(query: RecentTracesQuery): RecentTraceSummary[] {
+  async getRecentTraces(query: RecentTracesQuery): Promise<RecentTraceSummary[]> {
     const scope = this.buildScopeClause(query);
     const clauses: string[] = ["ts >= ?", "ts <= ?"];
     const params: Array<string | number> = [query.fromMs, query.toMs, ...scope.params];
@@ -768,7 +768,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     }));
   }
 
-  getTrace(traceId: string, projectId?: string): TraceWaterfall | null {
+  async getTrace(traceId: string, projectId?: string): Promise<TraceWaterfall | null> {
     const scopeSql = projectId ? " AND project_id = ?" : "";
     const params = projectId ? [traceId, projectId] : [traceId];
 
@@ -844,7 +844,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  getErrorGroups(query: ErrorGroupsQuery): ErrorGroupSummary[] {
+  async getErrorGroups(query: ErrorGroupsQuery): Promise<ErrorGroupSummary[]> {
     const scope = this.buildScopeClause(query, "o.");
     const clauses: string[] = ["o.ts >= ?", "o.ts <= ?"];
     const params: Array<string | number> = [query.fromMs, query.toMs, ...scope.params];
@@ -921,7 +921,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     });
   }
 
-  getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): ErrorGroupDetail | null {
+  async getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): Promise<ErrorGroupDetail | null> {
     const groupRow = this.db
       .prepare(
         `SELECT fingerprint, error_name, message, source
@@ -1001,7 +1001,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  getPageMetrics(query: TimeRangeQuery): PageMetric[] {
+  async getPageMetrics(query: TimeRangeQuery): Promise<PageMetric[]> {
     const scope = this.buildScopeClause(query);
     const params = [query.fromMs, query.toMs, ...scope.params];
 
@@ -1153,7 +1153,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return { firstDayByVisitor, activeDaysByVisitor };
   }
 
-  getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): RetentionCohort[] {
+  async getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): Promise<RetentionCohort[]> {
     const { firstDayByVisitor, activeDaysByVisitor } = this.loadVisitorDayActivity(query);
     return computeRetentionCohorts({
       firstDayByVisitor,
@@ -1164,7 +1164,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     });
   }
 
-  getImpactCorrelation(query: TimeRangeQuery): ImpactCorrelationBucket[] {
+  async getImpactCorrelation(query: TimeRangeQuery): Promise<ImpactCorrelationBucket[]> {
     const scope = this.buildScopeClause(query);
     const params = [query.fromMs, query.toMs, ...scope.params];
 
@@ -1198,7 +1198,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return computeImpactCorrelation(observations, activeDaysByVisitor, utcDayIndex(query.toMs));
   }
 
-  pruneOlderThan(cutoffMs: number): PruneResult {
+  async pruneOlderThan(cutoffMs: number): Promise<PruneResult> {
     this.db.exec("BEGIN");
     try {
       const delOcc = this.db
@@ -1230,7 +1230,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
   // Users & Sessions
   // ---------------------------------------------------------------------------
 
-  createUser(input: { email: string; name: string; passwordHash: string }): UserRecord {
+  async createUser(input: { email: string; name: string; passwordHash: string }): Promise<UserRecord> {
     const id = `usr_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const normalizedEmail = input.email.trim().toLowerCase();
     const name = input.name.trim();
@@ -1244,7 +1244,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return { id, email: normalizedEmail, name, createdAtMs };
   }
 
-  findUserByEmail(email: string): UserWithPassword | null {
+  async findUserByEmail(email: string): Promise<UserWithPassword | null> {
     const row = this.db
       .prepare(
         `SELECT id, email, name, password_hash, created_at_ms
@@ -1269,7 +1269,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  findUserById(userId: string): UserRecord | null {
+  async findUserById(userId: string): Promise<UserRecord | null> {
     const row = this.db
       .prepare(`SELECT id, email, name, created_at_ms FROM users WHERE id = ?`)
       .get(userId) as
@@ -1284,7 +1284,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): void {
+  async createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): Promise<void> {
     this.db
       .prepare(
         `INSERT INTO auth_sessions (token_hash, user_id, created_at_ms, expires_at_ms)
@@ -1293,7 +1293,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
       .run(input.tokenHash, input.userId, Date.now(), input.expiresAtMs);
   }
 
-  findUserBySessionTokenHash(tokenHash: string, nowMs = Date.now()): UserRecord | null {
+  async findUserBySessionTokenHash(tokenHash: string, nowMs = Date.now()): Promise<UserRecord | null> {
     const row = this.db
       .prepare(
         `SELECT u.id, u.email, u.name, u.created_at_ms, s.expires_at_ms
@@ -1312,7 +1312,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
       | undefined;
     if (!row) return null;
     if (Number(row.expires_at_ms) <= nowMs) {
-      this.deleteAuthSession(tokenHash);
+      await this.deleteAuthSession(tokenHash);
       return null;
     }
     return {
@@ -1323,11 +1323,11 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  deleteAuthSession(tokenHash: string): void {
+  async deleteAuthSession(tokenHash: string): Promise<void> {
     this.db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").run(tokenHash);
   }
 
-  pruneExpiredSessions(nowMs = Date.now()): number {
+  async pruneExpiredSessions(nowMs = Date.now()): Promise<number> {
     const res = this.db
       .prepare("DELETE FROM auth_sessions WHERE expires_at_ms <= ?")
       .run(nowMs);
@@ -1338,14 +1338,14 @@ export class SqliteTelemetryStore implements TelemetryStore {
   // Projects & Per-Project Keys
   // ---------------------------------------------------------------------------
 
-  createProject(input: {
+  async createProject(input: {
     ownerId: string;
     name: string;
     slug: string;
     keyHash: string;
     keyPrefix: string;
     allowedOrigins: string[];
-  }): ProjectRecord {
+  }): Promise<ProjectRecord> {
     const id = `prj_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
     const createdAtMs = Date.now();
     const originsJson = JSON.stringify(input.allowedOrigins);
@@ -1389,7 +1389,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  listProjectsByOwner(ownerId: string): ProjectRecord[] {
+  async listProjectsByOwner(ownerId: string): Promise<ProjectRecord[]> {
     const rows = this.db
       .prepare(
         `SELECT * FROM projects
@@ -1400,28 +1400,28 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return rows.map(mapProjectRow);
   }
 
-  findProjectById(projectId: string): ProjectRecord | null {
+  async findProjectById(projectId: string): Promise<ProjectRecord | null> {
     const row = this.db
       .prepare("SELECT * FROM projects WHERE id = ?")
       .get(projectId) as RawProjectRow | undefined;
     return row ? mapProjectRow(row) : null;
   }
 
-  findProjectByIdForOwner(projectId: string, ownerId: string): ProjectRecord | null {
+  async findProjectByIdForOwner(projectId: string, ownerId: string): Promise<ProjectRecord | null> {
     const row = this.db
       .prepare("SELECT * FROM projects WHERE id = ? AND owner_id = ?")
       .get(projectId, ownerId) as RawProjectRow | undefined;
     return row ? mapProjectRow(row) : null;
   }
 
-  findProjectByKeyHash(keyHash: string): ProjectRecord | null {
+  async findProjectByKeyHash(keyHash: string): Promise<ProjectRecord | null> {
     const row = this.db
       .prepare("SELECT * FROM projects WHERE key_hash = ?")
       .get(keyHash) as RawProjectRow | undefined;
     return row ? mapProjectRow(row) : null;
   }
 
-  updateProject(
+  async updateProject(
     projectId: string,
     ownerId: string,
     updates: {
@@ -1432,8 +1432,8 @@ export class SqliteTelemetryStore implements TelemetryStore {
       alertErrorRateThreshold?: number;
       alertP95ThresholdMs?: number;
     }
-  ): ProjectRecord | null {
-    const existing = this.findProjectByIdForOwner(projectId, ownerId);
+  ): Promise<ProjectRecord | null> {
+    const existing = await this.findProjectByIdForOwner(projectId, ownerId);
     if (!existing) return null;
     const nextName = updates.name?.trim() || existing.name;
     const nextOrigins = updates.allowedOrigins ?? existing.allowedOrigins;
@@ -1474,18 +1474,18 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return this.findProjectByIdForOwner(projectId, ownerId);
   }
 
-  markProjectAlertSent(projectId: string, tsMs = Date.now()): void {
+  async markProjectAlertSent(projectId: string, tsMs = Date.now()): Promise<void> {
     this.db
       .prepare("UPDATE projects SET last_alert_at_ms = ? WHERE id = ?")
       .run(tsMs, projectId);
   }
 
-  rotateProjectKey(
+  async rotateProjectKey(
     projectId: string,
     ownerId: string,
     keyHash: string,
     keyPrefix: string
-  ): ProjectRecord | null {
+  ): Promise<ProjectRecord | null> {
     const res = this.db
       .prepare("UPDATE projects SET key_hash = ?, key_prefix = ? WHERE id = ? AND owner_id = ?")
       .run(keyHash, keyPrefix, projectId, ownerId);
@@ -1493,8 +1493,8 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return this.findProjectByIdForOwner(projectId, ownerId);
   }
 
-  deleteProject(projectId: string, ownerId: string): boolean {
-    const existing = this.findProjectByIdForOwner(projectId, ownerId);
+  async deleteProject(projectId: string, ownerId: string): Promise<boolean> {
+    const existing = await this.findProjectByIdForOwner(projectId, ownerId);
     if (!existing) return false;
 
     this.db.exec("BEGIN");
@@ -1519,10 +1519,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
     }
   }
 
-  recordProjectHeartbeat(
+  async recordProjectHeartbeat(
     projectId: string,
     input: { tsMs: number; hasServer: boolean; hasBrowser: boolean }
-  ): void {
+  ): Promise<void> {
     this.db
       .prepare(
         `UPDATE projects SET
@@ -1547,10 +1547,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
       );
   }
 
-  recordProjectError(
+  async recordProjectError(
     projectId: string,
     input: { status: number; message: string; tsMs?: number }
-  ): void {
+  ): Promise<void> {
     const ts = input.tsMs ?? Date.now();
     this.db
       .prepare(
@@ -1563,8 +1563,8 @@ export class SqliteTelemetryStore implements TelemetryStore {
       .run(ts, input.status, input.message.slice(0, 240), projectId);
   }
 
-  getProjectConnectionStatus(projectId: string, nowMs = Date.now()): ProjectConnectionStatus {
-    const project = this.findProjectById(projectId);
+  async getProjectConnectionStatus(projectId: string, nowMs = Date.now()): Promise<ProjectConnectionStatus> {
+    const project = await this.findProjectById(projectId);
     if (!project) {
       return {
         state: "waiting",
@@ -1614,14 +1614,14 @@ export class SqliteTelemetryStore implements TelemetryStore {
     };
   }
 
-  getLegacyEventCount(): number {
+  async getLegacyEventCount(): Promise<number> {
     const row = this.db
       .prepare("SELECT COUNT(*) AS count FROM events WHERE project_id IS NULL")
       .get() as { count: number } | undefined;
     return Number(row?.count ?? 0);
   }
 
-  assignLegacyEventsToProject(projectId: string, services?: string[]): number {
+  async assignLegacyEventsToProject(projectId: string, services?: string[]): Promise<number> {
     const filter = services && services.length > 0;
     const placeholders = filter ? services.map(() => "?").join(", ") : "";
     const whereClause = filter
@@ -1657,7 +1657,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
         | undefined;
 
       if (stats?.max_ts) {
-        this.recordProjectHeartbeat(projectId, {
+        await this.recordProjectHeartbeat(projectId, {
           tsMs: Number(stats.max_ts),
           hasServer: stats.max_srv !== null,
           hasBrowser: stats.max_web !== null

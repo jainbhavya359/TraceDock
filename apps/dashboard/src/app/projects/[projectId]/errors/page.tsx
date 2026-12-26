@@ -19,16 +19,19 @@ export default async function ProjectErrorsPage({
   const filter = parseDashboardFilter(await searchParams);
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
   const range = { fromMs: filter.fromMs, toMs: filter.toMs, projectId: project.id };
-  const groups = store.getErrorGroups({ ...range, limit: 50 });
+  const groups = await store.getErrorGroups({ ...range, limit: 50 });
   const detailsByFp: Record<string, ErrorGroupDetail> = {};
-  for (const g of groups) {
-    const detail = store.getErrorGroupDetail(g.fingerprint, range);
+  const details = await Promise.all(
+    groups.map((g) => store.getErrorGroupDetail(g.fingerprint, range))
+  );
+  groups.forEach((g, idx) => {
+    const detail = details[idx];
     if (detail) detailsByFp[g.fingerprint] = detail;
-  }
+  });
 
   return (
     <div className="space-y-4">

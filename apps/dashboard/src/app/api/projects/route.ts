@@ -27,35 +27,39 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { store } = getRuntime();
-  const projects = store.listProjectsByOwner(user.id);
+  const projects = await store.listProjectsByOwner(user.id);
   const nowMs = Date.now();
   const range = { fromMs: nowMs - 7 * MS_PER_DAY, toMs: nowMs };
 
-  const summaries = projects.map((p) => {
-    const connection = store.getProjectConnectionStatus(p.id, nowMs);
-    const overview = store.getOverview({ ...range, projectId: p.id });
-    const pages = store.getPageMetrics({ ...range, projectId: p.id });
-    return {
-      id: p.id,
-      name: p.name,
-      slug: p.slug,
-      keyPrefix: p.keyPrefix,
-      allowedOrigins: p.allowedOrigins,
-      createdAtMs: p.createdAtMs,
-      connection,
-      overview: {
-        totalRequests: overview.totalRequests,
-        errorRate: overview.errorRate,
-        p95LatencyMs: overview.p95LatencyMs,
-        errorCount: overview.errorCount,
-        pageViews: pages.reduce((acc, pg) => acc + pg.views, 0)
-      }
-    };
-  });
+  const summaries = await Promise.all(
+    projects.map(async (p) => {
+      const [connection, overview, pages] = await Promise.all([
+        store.getProjectConnectionStatus(p.id, nowMs),
+        store.getOverview({ ...range, projectId: p.id }),
+        store.getPageMetrics({ ...range, projectId: p.id })
+      ]);
+      return {
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        keyPrefix: p.keyPrefix,
+        allowedOrigins: p.allowedOrigins,
+        createdAtMs: p.createdAtMs,
+        connection,
+        overview: {
+          totalRequests: overview.totalRequests,
+          errorRate: overview.errorRate,
+          p95LatencyMs: overview.p95LatencyMs,
+          errorCount: overview.errorCount,
+          pageViews: pages.reduce((acc, pg) => acc + pg.views, 0)
+        }
+      };
+    })
+  );
 
   return NextResponse.json({
     projects: summaries,
-    legacyEventCount: store.getLegacyEventCount()
+    legacyEventCount: await store.getLegacyEventCount()
   });
 }
 
@@ -82,7 +86,7 @@ export async function POST(req: Request) {
   const { plaintext, prefix, hash } = generateProjectKey();
   const { store } = getRuntime();
 
-  const project = store.createProject({
+  const project = await store.createProject({
     ownerId: user.id,
     name,
     slug: slugifyProjectName(name),

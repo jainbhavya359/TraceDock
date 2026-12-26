@@ -31,13 +31,15 @@ export default async function ProjectRetentionPage({
   const filter = parseDashboardFilter(await searchParams);
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
   const range = { fromMs: filter.fromMs, toMs: filter.toMs, projectId: project.id };
-  const pages = store.getPageMetrics(range);
-  const cohorts = store.getRetentionCohorts(range);
-  const impact = store.getImpactCorrelation(range);
+  const [pages, cohorts, impact] = await Promise.all([
+    store.getPageMetrics(range),
+    store.getRetentionCohorts(range),
+    store.getImpactCorrelation(range)
+  ]);
 
   const latencySummary = summarizeImpact(impact, "latency");
   const errorSummary = summarizeImpact(impact, "errors");

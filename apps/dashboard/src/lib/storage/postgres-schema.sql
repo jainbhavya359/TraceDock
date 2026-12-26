@@ -36,7 +36,12 @@ CREATE TABLE IF NOT EXISTS projects (
   last_browser_event_at_ms BIGINT,
   last_error_at_ms         BIGINT,
   last_error_status        INTEGER,
-  last_error_message       TEXT
+  last_error_message       TEXT,
+  alert_enabled            BOOLEAN NOT NULL DEFAULT FALSE,
+  alert_webhook_url        TEXT,
+  alert_error_rate_threshold DOUBLE PRECISION NOT NULL DEFAULT 5,
+  alert_p95_threshold_ms   DOUBLE PRECISION NOT NULL DEFAULT 1000,
+  last_alert_at_ms         BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects (owner_id);

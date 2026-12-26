@@ -41,20 +41,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Password must be 8–128 characters." }, { status: 400 });
   }
 
-  if (store.findUserByEmail(email)) {
+  if (await store.findUserByEmail(email)) {
     return NextResponse.json(
       { error: "An account with that email already exists. Please sign in instead." },
       { status: 409 }
     );
   }
 
-  const user = store.createUser({
+  const user = await store.createUser({
     email,
     name,
     passwordHash: hashPassword(password)
   });
 
-  const { cookieOptions } = createUserSession(user.id, req);
+  const { cookieOptions } = await createUserSession(user.id, req);
   const res = NextResponse.json({ user }, { status: 201 });
   res.cookies.set(cookieOptions);
   return res;

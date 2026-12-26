@@ -1,19 +1,20 @@
 /**
  * @tracedock-dev/dashboard — Hot-reload-safe runtime singleton.
  *
- * Why attach to `globalThis`:
- * Next.js dev mode reloads route modules on edits. Keeping the SQLite
- * connection and in-memory rate limiter on `globalThis` prevents leaking open
- * file handles and keeps rate-limit buckets consistent across handlers.
+ * Automatically chooses persistence backend:
+ * - `DATABASE_URL` set (Vercel / Neon / Supabase / RDS / Railway) -> `PostgresTelemetryStore`
+ * - Otherwise (local zero-setup dev) -> `SqliteTelemetryStore`
  */
 import { TokenBucketRateLimiter } from "./auth";
 import { loadConfig, type DashboardConfig } from "./config";
+import { PostgresTelemetryStore } from "./storage/postgres";
 import { SqliteTelemetryStore } from "./storage/sqlite";
+import type { TelemetryStore } from "./storage/types";
 import type { ServiceDeps } from "./service";
 
 interface RuntimeState extends ServiceDeps {
   config: DashboardConfig;
-  store: SqliteTelemetryStore;
+  store: TelemetryStore;
   rateLimiter: TokenBucketRateLimiter;
   loginRateLimiter: TokenBucketRateLimiter;
   signupRateLimiter: TokenBucketRateLimiter;
@@ -26,7 +27,10 @@ declare global {
 export function getRuntime(): RuntimeState {
   if (!globalThis.__tracedockRuntime) {
     const config = loadConfig();
-    const store = new SqliteTelemetryStore(config.dbPath);
+    const databaseUrl = process.env.DATABASE_URL?.trim();
+    const store: TelemetryStore = databaseUrl
+      ? new PostgresTelemetryStore(databaseUrl)
+      : new SqliteTelemetryStore(config.dbPath);
     const rateLimiter = new TokenBucketRateLimiter(config.rateLimitPerMin);
     const loginRateLimiter = new TokenBucketRateLimiter(10);
     const signupRateLimiter = new TokenBucketRateLimiter(5);

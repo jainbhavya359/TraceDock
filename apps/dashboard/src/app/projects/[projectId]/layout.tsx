@@ -17,19 +17,22 @@ export default async function ProjectLayout({
   const { projectId } = await params;
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
-  const allProjects = store.listProjectsByOwner(user.id).map((p) => ({
-    id: p.id,
-    name: p.name,
-    state: store.getProjectConnectionStatus(p.id).state
-  }));
+  const ownedProjects = await store.listProjectsByOwner(user.id);
+  const allProjects = await Promise.all(
+    ownedProjects.map(async (p) => ({
+      id: p.id,
+      name: p.name,
+      state: (await store.getProjectConnectionStatus(p.id)).state
+    }))
+  );
 
   const currentOption = allProjects.find((p) => p.id === project.id) ?? {
     id: project.id,
     name: project.name,
-    state: store.getProjectConnectionStatus(project.id).state
+    state: (await store.getProjectConnectionStatus(project.id)).state
   };
 
   return (

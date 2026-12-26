@@ -38,13 +38,13 @@ export async function POST(req: Request) {
     );
   }
 
-  const existing = store.findUserByEmail(email);
+  const existing = await store.findUserByEmail(email);
   const passwordOk = verifyPassword(password, existing?.passwordHash ?? DUMMY_PASSWORD_HASH);
   if (!existing || !passwordOk) {
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
   }
 
-  const { cookieOptions } = createUserSession(existing.id, req);
+  const { cookieOptions } = await createUserSession(existing.id, req);
   const res = NextResponse.json({
     user: {
       id: existing.id,

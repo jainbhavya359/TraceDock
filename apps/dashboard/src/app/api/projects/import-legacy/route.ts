@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   }
 
   const { store } = getRuntime();
-  const legacyCount = store.getLegacyEventCount();
+  const legacyCount = await store.getLegacyEventCount();
   if (legacyCount === 0) {
     return NextResponse.json({ error: "No unowned local events to import." }, { status: 400 });
   }
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
     : undefined;
 
   const { prefix, hash } = generateProjectKey();
-  const project = store.createProject({
+  const project = await store.createProject({
     ownerId: user.id,
     name,
     slug: slugifyProjectName(name),
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     allowedOrigins: ["http://localhost:3000", "http://localhost:3001"]
   });
 
-  const imported = store.assignLegacyEventsToProject(project.id, services);
+  const imported = await store.assignLegacyEventsToProject(project.id, services);
 
   return NextResponse.json({ projectId: project.id, imported }, { status: 201 });
 }

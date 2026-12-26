@@ -18,7 +18,7 @@ describe("SqliteTelemetryStore", () => {
     store?.close();
   });
 
-  it("inserts idempotently, links waterfall spans, and attributes top slow span", () => {
+  it("inserts idempotently, links waterfall spans, and attributes top slow span", async () => {
     store = new SqliteTelemetryStore(":memory:");
 
     const traceId = "11111111111111111111111111111111";
@@ -62,11 +62,11 @@ describe("SqliteTelemetryStore", () => {
       session_id: "s1"
     };
 
-    expect(store.insertEvents([root, dbSpan])).toBe(2);
+    expect(await store.insertEvents([root, dbSpan])).toBe(2);
     // Duplicate retry must be ignored without doubling counts.
-    expect(store.insertEvents([root, dbSpan])).toBe(0);
+    expect(await store.insertEvents([root, dbSpan])).toBe(0);
 
-    const routes = store.getRouteMetrics({ fromMs: BASE_DAY, toMs: BASE_DAY + 5000 });
+    const routes = await store.getRouteMetrics({ fromMs: BASE_DAY, toMs: BASE_DAY + 5000 });
     expect(routes).toHaveLength(1);
     expect(routes[0]).toMatchObject({
       method: "GET",
@@ -81,13 +81,13 @@ describe("SqliteTelemetryStore", () => {
       }
     });
 
-    const waterfall = store.getTrace(traceId);
+    const waterfall = await store.getTrace(traceId);
     expect(waterfall?.spans).toHaveLength(2);
     expect(waterfall?.spans[1]?.offsetMs).toBe(20);
     expect(waterfall?.spans[1]?.parentSpanId).toBe("0000000000000001");
   });
 
-  it("groups errors accurately with distinct users, trends, and TTL pruning", () => {
+  it("groups errors accurately with distinct users, trends, and TTL pruning", async () => {
     store = new SqliteTelemetryStore(":memory:");
 
     const makeErr = (id: string, dayOffset: number, userId: string): ErrorEvent => ({
@@ -106,13 +106,13 @@ describe("SqliteTelemetryStore", () => {
       handled: false
     });
 
-    store.insertEvents([
+    await store.insertEvents([
       makeErr("a1", 0, "u1"),
       makeErr("a2", 0, "u1"),
       makeErr("a3", 1, "u2")
     ]);
 
-    const groups = store.getErrorGroups({
+    const groups = await store.getErrorGroups({
       fromMs: BASE_DAY,
       toMs: BASE_DAY + 2 * MS_PER_DAY
     });
@@ -124,24 +124,24 @@ describe("SqliteTelemetryStore", () => {
       affectedSessions: 2
     });
 
-    const detail = store.getErrorGroupDetail("abcdef0123456789", {
+    const detail = await store.getErrorGroupDetail("abcdef0123456789", {
       fromMs: BASE_DAY,
       toMs: BASE_DAY + 2 * MS_PER_DAY
     });
     expect(detail?.trend).toHaveLength(2);
 
     // Prune day 0 only -> 1 occurrence remains, group preserved.
-    const prunePartial = store.pruneOlderThan(BASE_DAY + MS_PER_DAY);
+    const prunePartial = await store.pruneOlderThan(BASE_DAY + MS_PER_DAY);
     expect(prunePartial.deletedErrorOccurrences).toBe(2);
     expect(prunePartial.deletedErrorGroups).toBe(0);
 
     // Prune everything -> orphaned group cleaned up.
-    const pruneAll = store.pruneOlderThan(BASE_DAY + 5 * MS_PER_DAY);
+    const pruneAll = await store.pruneOlderThan(BASE_DAY + 5 * MS_PER_DAY);
     expect(pruneAll.deletedErrorOccurrences).toBe(1);
     expect(pruneAll.deletedErrorGroups).toBe(1);
   });
 
-  it("computes page bounce rate, Web Vitals p75, and cohort retention", () => {
+  it("computes page bounce rate, Web Vitals p75, and cohort retention", async () => {
     store = new SqliteTelemetryStore(":memory:");
 
     const events: Array<PageEvent | VitalEvent> = [
@@ -205,9 +205,9 @@ describe("SqliteTelemetryStore", () => {
       }
     ];
 
-    store.insertEvents(events);
+    await store.insertEvents(events);
 
-    const pages = store.getPageMetrics({ fromMs: BASE_DAY, toMs: BASE_DAY + 2 * MS_PER_DAY });
+    const pages = await store.getPageMetrics({ fromMs: BASE_DAY, toMs: BASE_DAY + 2 * MS_PER_DAY });
     const pricing = pages.find((p) => p.path === "/pricing");
     expect(pricing).toMatchObject({
       views: 2,
@@ -217,7 +217,7 @@ describe("SqliteTelemetryStore", () => {
       lcpP75: 2100
     });
 
-    const overview = store.getOverview({ fromMs: BASE_DAY, toMs: BASE_DAY + MS_PER_DAY });
+    const overview = await store.getOverview({ fromMs: BASE_DAY, toMs: BASE_DAY + MS_PER_DAY });
     expect(overview.d1RetentionRate).toBe(100);
     expect(overview.d1CohortSize).toBe(1);
   });

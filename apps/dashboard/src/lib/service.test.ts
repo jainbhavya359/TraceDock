@@ -90,7 +90,7 @@ describe("ingestion & query HTTP service", () => {
     expect(badOrigin.status).toBe(403);
 
     // Public key must NEVER be accepted for dashboard reads.
-    const pubKeyOnRead = handleQuery(
+    const pubKeyOnRead = await handleQuery(
       new Request("http://localhost/api/v1/query/overview", {
         headers: { "x-tracedock-key": "td_pub_test" }
       }),
@@ -157,7 +157,7 @@ describe("ingestion & query HTTP service", () => {
     expect(ingestRes.status).toBe(202);
     expect(await ingestRes.json()).toEqual({ ok: true, accepted: 1, received: 1 });
 
-    const queryRes = handleQuery(
+    const queryRes = await handleQuery(
       new Request("http://localhost/api/v1/query/errors", {
         headers: { "x-tracedock-key": "td_read_test" }
       }),

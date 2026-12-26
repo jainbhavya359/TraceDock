@@ -14,7 +14,7 @@ export async function POST(
 
   const { projectId } = await context.params;
   const { store } = getRuntime();
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   let url = project.alertWebhookUrl;

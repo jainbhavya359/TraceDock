@@ -19,15 +19,15 @@ describe("webhook alerts & SSRF validation", () => {
     expect(validateWebhookUrl("not-a-url").ok).toBe(false);
   });
 
-  it("triggers alerts when error/latency thresholds breach and enforces cooldown", () => {
+  it("triggers alerts when error/latency thresholds breach and enforces cooldown", async () => {
     store = new SqliteTelemetryStore(":memory:");
-    const user = store.createUser({
+    const user = await store.createUser({
       email: "alerts@example.com",
       name: "Alerts",
       passwordHash: hashPassword("password123")
     });
     const key = generateProjectKey();
-    const project = store.createProject({
+    const project = await store.createProject({
       ownerId: user.id,
       name: "Alert App",
       slug: "alert-app",
@@ -36,12 +36,12 @@ describe("webhook alerts & SSRF validation", () => {
       allowedOrigins: ["http://localhost:3000"]
     });
 
-    const configured = store.updateProject(project.id, user.id, {
+    const configured = (await store.updateProject(project.id, user.id, {
       alertEnabled: true,
       alertWebhookUrl: "https://hooks.slack.com/services/T/B/X",
       alertErrorRateThreshold: 10,
       alertP95ThresholdMs: 500
-    })!;
+    }))!;
 
     const now = Date.now();
     // 6 requests: 2 errors (33% >= 10%) and slow p95 (900ms >= 500ms)
@@ -62,16 +62,16 @@ describe("webhook alerts & SSRF validation", () => {
       duration_ms: i === 5 ? 900 : 120,
       status: i < 2 ? "error" : "ok"
     }));
-    store.insertEvents(spans, configured.id);
+    await store.insertEvents(spans, configured.id);
 
-    const eval1 = evaluateProjectAlerts(configured, store, now);
+    const eval1 = await evaluateProjectAlerts(configured, store, now);
     expect(eval1.shouldAlert).toBe(true);
     expect(eval1.reasons.length).toBe(2);
 
     // Mark sent -> inside cooldown window must NOT re-alert
-    store.markProjectAlertSent(configured.id, now);
-    const afterSent = store.findProjectById(configured.id)!;
-    expect(evaluateProjectAlerts(afterSent, store, now + 60_000).shouldAlert).toBe(false);
+    await store.markProjectAlertSent(configured.id, now);
+    const afterSent = (await store.findProjectById(configured.id))!;
+    expect((await evaluateProjectAlerts(afterSent, store, now + 60_000)).shouldAlert).toBe(false);
 
     // After cooldown expires (still inside 15m window check edge)
     expect(afterSent.lastAlertAtMs).toBe(now);

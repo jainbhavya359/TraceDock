@@ -28,10 +28,10 @@ export default async function ProjectTraceDetailPage({
   const filter = parseDashboardFilter(await searchParams);
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
-  const trace = store.getTrace(traceId, project.id);
+  const trace = await store.getTrace(traceId, project.id);
   const rootSpan = trace?.spans.find((s) => s.kind === "http") ?? trace?.spans[0] ?? null;
   const composition = trace ? summarizeTraceComposition(trace) : null;
   const rangeQs = filter.rangeKey !== "7d" ? `?range=${filter.rangeKey}` : "";

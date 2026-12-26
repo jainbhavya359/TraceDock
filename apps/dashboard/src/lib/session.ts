@@ -47,7 +47,7 @@ export function getClientIp(req: Request): string {
   );
 }
 
-export function createUserSession(userId: string, req?: Request): {
+export async function createUserSession(userId: string, req?: Request): Promise<{
   token: string;
   cookieOptions: {
     name: string;
@@ -58,11 +58,11 @@ export function createUserSession(userId: string, req?: Request): {
     path: string;
     maxAge: number;
   };
-} {
+}> {
   const token = generateSessionToken();
   const tokenHash = hashToken(token);
   const expiresAtMs = Date.now() + SESSION_TTL_MS;
-  getRuntime().store.createAuthSession({ tokenHash, userId, expiresAtMs });
+  await getRuntime().store.createAuthSession({ tokenHash, userId, expiresAtMs });
 
   return {
     token,
@@ -96,7 +96,7 @@ export async function destroyCurrentSession(): Promise<void> {
   const jar = await cookies();
   const raw = jar.get(SESSION_COOKIE_NAME)?.value;
   if (raw) {
-    getRuntime().store.deleteAuthSession(hashToken(raw));
+    await getRuntime().store.deleteAuthSession(hashToken(raw));
   }
 }
 

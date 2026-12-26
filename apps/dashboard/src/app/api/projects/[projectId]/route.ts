@@ -14,7 +14,7 @@ export async function GET(
 
   const { projectId } = await context.params;
   const { store } = getRuntime();
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   return NextResponse.json({
@@ -31,7 +31,7 @@ export async function GET(
       alertP95ThresholdMs: project.alertP95ThresholdMs,
       lastAlertAtMs: project.lastAlertAtMs
     },
-    connection: store.getProjectConnectionStatus(project.id)
+    connection: await store.getProjectConnectionStatus(project.id)
   });
 }
 
@@ -102,7 +102,7 @@ export async function PATCH(
   }
 
   const { store } = getRuntime();
-  const updated = store.updateProject(projectId, user.id, updates);
+  const updated = await store.updateProject(projectId, user.id, updates);
   if (!updated) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
   return NextResponse.json({
@@ -130,7 +130,7 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { projectId } = await context.params;
-  const deleted = getRuntime().store.deleteProject(projectId, user.id);
+  const deleted = await getRuntime().store.deleteProject(projectId, user.id);
   if (!deleted) return NextResponse.json({ error: "Project not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

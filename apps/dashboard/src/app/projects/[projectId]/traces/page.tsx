@@ -22,12 +22,14 @@ export default async function ProjectTracesPage({
   const filter = parseDashboardFilter(await searchParams);
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
   const range = { fromMs: filter.fromMs, toMs: filter.toMs, projectId: project.id };
-  const routes = store.getRouteMetrics(range);
-  const traces = store.getRecentTraces({ ...range, limit: 40 });
+  const [routes, traces] = await Promise.all([
+    store.getRouteMetrics(range),
+    store.getRecentTraces({ ...range, limit: 40 })
+  ]);
   const slowest = routes[0];
   const worstErrorRoute = [...routes].sort((a, b) => b.error5xx - a.error5xx)[0];
   const totalRequests = routes.reduce((acc, r) => acc + r.count, 0);

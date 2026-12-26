@@ -248,27 +248,27 @@ export interface PruneResult {
 
 export interface TelemetryStore {
   // Telemetry ingestion & queries
-  insertEvents(events: TelemetryEvent[], projectId?: string | null): number;
-  getServices(projectId?: string): string[];
-  getOverview(query: TimeRangeQuery): OverviewMetrics;
-  getRouteMetrics(query: TimeRangeQuery): RouteMetric[];
-  getRecentTraces(query: RecentTracesQuery): RecentTraceSummary[];
-  getTrace(traceId: string, projectId?: string): TraceWaterfall | null;
-  getErrorGroups(query: ErrorGroupsQuery): ErrorGroupSummary[];
-  getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): ErrorGroupDetail | null;
-  getPageMetrics(query: TimeRangeQuery): PageMetric[];
-  getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): RetentionCohort[];
-  getImpactCorrelation(query: TimeRangeQuery): ImpactCorrelationBucket[];
-  pruneOlderThan(cutoffMs: number): PruneResult;
+  insertEvents(events: TelemetryEvent[], projectId?: string | null): Promise<number>;
+  getServices(projectId?: string): Promise<string[]>;
+  getOverview(query: TimeRangeQuery): Promise<OverviewMetrics>;
+  getRouteMetrics(query: TimeRangeQuery): Promise<RouteMetric[]>;
+  getRecentTraces(query: RecentTracesQuery): Promise<RecentTraceSummary[]>;
+  getTrace(traceId: string, projectId?: string): Promise<TraceWaterfall | null>;
+  getErrorGroups(query: ErrorGroupsQuery): Promise<ErrorGroupSummary[]>;
+  getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): Promise<ErrorGroupDetail | null>;
+  getPageMetrics(query: TimeRangeQuery): Promise<PageMetric[]>;
+  getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): Promise<RetentionCohort[]>;
+  getImpactCorrelation(query: TimeRangeQuery): Promise<ImpactCorrelationBucket[]>;
+  pruneOlderThan(cutoffMs: number): Promise<PruneResult>;
 
   // Users & sessions
-  createUser(input: { email: string; name: string; passwordHash: string }): UserRecord;
-  findUserByEmail(email: string): UserWithPassword | null;
-  findUserById(userId: string): UserRecord | null;
-  createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): void;
-  findUserBySessionTokenHash(tokenHash: string, nowMs?: number): UserRecord | null;
-  deleteAuthSession(tokenHash: string): void;
-  pruneExpiredSessions(nowMs?: number): number;
+  createUser(input: { email: string; name: string; passwordHash: string }): Promise<UserRecord>;
+  findUserByEmail(email: string): Promise<UserWithPassword | null>;
+  findUserById(userId: string): Promise<UserRecord | null>;
+  createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): Promise<void>;
+  findUserBySessionTokenHash(tokenHash: string, nowMs?: number): Promise<UserRecord | null>;
+  deleteAuthSession(tokenHash: string): Promise<void>;
+  pruneExpiredSessions(nowMs?: number): Promise<number>;
 
   // Projects & per-project keys
   createProject(input: {
@@ -278,11 +278,11 @@ export interface TelemetryStore {
     keyHash: string;
     keyPrefix: string;
     allowedOrigins: string[];
-  }): ProjectRecord;
-  listProjectsByOwner(ownerId: string): ProjectRecord[];
-  findProjectById(projectId: string): ProjectRecord | null;
-  findProjectByIdForOwner(projectId: string, ownerId: string): ProjectRecord | null;
-  findProjectByKeyHash(keyHash: string): ProjectRecord | null;
+  }): Promise<ProjectRecord>;
+  listProjectsByOwner(ownerId: string): Promise<ProjectRecord[]>;
+  findProjectById(projectId: string): Promise<ProjectRecord | null>;
+  findProjectByIdForOwner(projectId: string, ownerId: string): Promise<ProjectRecord | null>;
+  findProjectByKeyHash(keyHash: string): Promise<ProjectRecord | null>;
   updateProject(
     projectId: string,
     ownerId: string,
@@ -294,26 +294,26 @@ export interface TelemetryStore {
       alertErrorRateThreshold?: number;
       alertP95ThresholdMs?: number;
     }
-  ): ProjectRecord | null;
-  markProjectAlertSent(projectId: string, tsMs?: number): void;
+  ): Promise<ProjectRecord | null>;
+  markProjectAlertSent(projectId: string, tsMs?: number): Promise<void>;
   rotateProjectKey(
     projectId: string,
     ownerId: string,
     keyHash: string,
     keyPrefix: string
-  ): ProjectRecord | null;
-  deleteProject(projectId: string, ownerId: string): boolean;
+  ): Promise<ProjectRecord | null>;
+  deleteProject(projectId: string, ownerId: string): Promise<boolean>;
   recordProjectHeartbeat(
     projectId: string,
     input: { tsMs: number; hasServer: boolean; hasBrowser: boolean }
-  ): void;
+  ): Promise<void>;
   recordProjectError(
     projectId: string,
     input: { status: number; message: string; tsMs?: number }
-  ): void;
-  getProjectConnectionStatus(projectId: string, nowMs?: number): ProjectConnectionStatus;
-  getLegacyEventCount(): number;
-  assignLegacyEventsToProject(projectId: string, services?: string[]): number;
+  ): Promise<void>;
+  getProjectConnectionStatus(projectId: string, nowMs?: number): Promise<ProjectConnectionStatus>;
+  getLegacyEventCount(): Promise<number>;
+  assignLegacyEventsToProject(projectId: string, services?: string[]): Promise<number>;
 
-  close(): void;
+  close(): Promise<void> | void;
 }

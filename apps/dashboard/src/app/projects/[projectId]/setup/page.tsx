@@ -15,13 +15,17 @@ export default async function ProjectSetupPage({
   const { projectId } = await params;
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
   const hdrs = await headers();
   const host = hdrs.get("host") ?? "localhost:3001";
   const proto = hdrs.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const ingestEndpoint = `${proto}://${host}/api/v1/ingest`;
+  const [initialConnection, initialServices] = await Promise.all([
+    store.getProjectConnectionStatus(project.id),
+    store.getServices(project.id)
+  ]);
 
   return (
     <ProjectSetupClient
@@ -36,8 +40,8 @@ export default async function ProjectSetupPage({
         alertErrorRateThreshold: project.alertErrorRateThreshold,
         alertP95ThresholdMs: project.alertP95ThresholdMs
       }}
-      initialConnection={store.getProjectConnectionStatus(project.id)}
-      initialServices={store.getServices(project.id)}
+      initialConnection={initialConnection}
+      initialServices={initialServices}
       ingestEndpoint={ingestEndpoint}
     />
   );

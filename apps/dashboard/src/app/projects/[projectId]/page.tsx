@@ -46,21 +46,26 @@ export default async function ProjectOverviewPage({
   const filter = parseDashboardFilter(await searchParams);
   const { store } = getRuntime();
 
-  const project = store.findProjectByIdForOwner(projectId, user.id);
+  const project = await store.findProjectByIdForOwner(projectId, user.id);
   if (!project) notFound();
 
   const base = `/projects/${project.id}`;
   const rangeQs = filter.rangeKey !== "7d" ? `?range=${filter.rangeKey}` : "";
   const range = { fromMs: filter.fromMs, toMs: filter.toMs, projectId: project.id };
 
-  const connection = store.getProjectConnectionStatus(project.id);
-  const overview = store.getOverview(range);
   const spanMs = Math.max(60_000, filter.toMs - filter.fromMs);
-  const prevOverview = store.getOverview({
-    fromMs: filter.fromMs - spanMs,
-    toMs: filter.fromMs,
-    projectId: project.id
-  });
+  const [connection, overview, prevOverview, allRoutes, allErrors, recentTraces] = await Promise.all([
+    store.getProjectConnectionStatus(project.id),
+    store.getOverview(range),
+    store.getOverview({
+      fromMs: filter.fromMs - spanMs,
+      toMs: filter.fromMs,
+      projectId: project.id
+    }),
+    store.getRouteMetrics(range),
+    store.getErrorGroups({ ...range, limit: 20 }),
+    store.getRecentTraces({ ...range, limit: 18 })
+  ]);
   const hasPrev = prevOverview.totalRequests > 0;
   const reqDeltaPct =
     hasPrev && overview.totalRequests > 0
@@ -74,10 +79,6 @@ export default async function ProjectOverviewPage({
     hasPrev && overview.totalRequests > 0
       ? Number((overview.errorRate - prevOverview.errorRate).toFixed(1))
       : null;
-
-  const allRoutes = store.getRouteMetrics(range);
-  const allErrors = store.getErrorGroups({ ...range, limit: 20 });
-  const recentTraces = store.getRecentTraces({ ...range, limit: 18 });
 
   const briefing = buildHealthBriefing(overview, allRoutes, allErrors);
   const health = computeHealthScore(overview);

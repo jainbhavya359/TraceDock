@@ -126,7 +126,7 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
 
   if (candidateKey && candidateKey.startsWith("td_prj_")) {
     const keyHash = hashToken(candidateKey);
-    matchedProject = deps.store.findProjectByKeyHash(keyHash);
+    matchedProject = await deps.store.findProjectByKeyHash(keyHash);
     if (!matchedProject) {
       return jsonResponse({ ok: false, error: "Invalid project key" }, 401, cors);
     }
@@ -137,7 +137,7 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
     cors = projectCorsHeaders(origin, effectiveOrigins);
     if (origin && effectiveOrigins.length > 0 && !isOriginAllowed(origin, effectiveOrigins)) {
       const msg = `Origin not allowed: ${origin}`;
-      deps.store.recordProjectError(matchedProject.id, { status: 403, message: msg });
+      await deps.store.recordProjectError(matchedProject.id, { status: 403, message: msg });
       return jsonResponse({ ok: false, error: msg }, 403);
     }
     keyFingerprint = keyHash.slice(0, 12);
@@ -151,7 +151,7 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
 
   const recordReject = (status: number, message: string) => {
     if (matchedProject) {
-      deps.store.recordProjectError(matchedProject.id, { status, message });
+      void deps.store.recordProjectError(matchedProject.id, { status, message });
     }
   };
 
@@ -216,13 +216,13 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
   // Defense-in-depth: re-run redaction on the server in case a custom client
   // bypassed the SDK redaction stage.
   const sanitized = validated.value.events.map((event) => redactEvent(event));
-  const accepted = deps.store.insertEvents(sanitized, matchedProject?.id ?? null);
+  const accepted = await deps.store.insertEvents(sanitized, matchedProject?.id ?? null);
 
   // Non-blocking alert check (15-min cooldown enforced inside evaluateProjectAlerts).
   if (matchedProject && matchedProject.alertEnabled && matchedProject.alertWebhookUrl) {
-    const evalResult = evaluateProjectAlerts(matchedProject, deps.store);
+    const evalResult = await evaluateProjectAlerts(matchedProject, deps.store);
     if (evalResult.shouldAlert) {
-      deps.store.markProjectAlertSent(matchedProject.id);
+      await deps.store.markProjectAlertSent(matchedProject.id);
       void dispatchWebhookAlert(matchedProject.alertWebhookUrl, {
         project: matchedProject.name,
         reasons: evalResult.reasons,
@@ -261,12 +261,12 @@ function parseTimeRange(url: URL, nowMs = Date.now()): TimeRangeQuery {
 /**
  * GET /api/v1/query/*
  */
-export function handleQuery(
+export async function handleQuery(
   req: Request,
   endpoint: QueryEndpoint,
   deps: ServiceDeps,
   idParam?: string
-): Response {
+): Promise<Response> {
   if (req.method !== "GET") {
     return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
   }
@@ -281,13 +281,13 @@ export function handleQuery(
 
   switch (endpoint) {
     case "services":
-      return jsonResponse({ services: deps.store.getServices() });
+      return jsonResponse({ services: await deps.store.getServices() });
 
     case "overview":
-      return jsonResponse(deps.store.getOverview(range));
+      return jsonResponse(await deps.store.getOverview(range));
 
     case "routes":
-      return jsonResponse({ routes: deps.store.getRouteMetrics(range) });
+      return jsonResponse({ routes: await deps.store.getRouteMetrics(range) });
 
     case "traces": {
       const route = url.searchParams.get("route")?.trim() || undefined;
@@ -295,7 +295,7 @@ export function handleQuery(
       const rawLimit = Number(url.searchParams.get("limit"));
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 50;
       return jsonResponse({
-        traces: deps.store.getRecentTraces({
+        traces: await deps.store.getRecentTraces({
           ...range,
           ...(route ? { route } : {}),
           onlyErrors,
@@ -306,7 +306,7 @@ export function handleQuery(
 
     case "trace": {
       if (!idParam) return jsonResponse({ ok: false, error: "Missing traceId" }, 400);
-      const trace = deps.store.getTrace(idParam);
+      const trace = await deps.store.getTrace(idParam);
       if (!trace) return jsonResponse({ ok: false, error: "Trace not found" }, 404);
       return jsonResponse(trace);
     }
@@ -317,7 +317,7 @@ export function handleQuery(
       const rawLimit = Number(url.searchParams.get("limit"));
       const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 50;
       return jsonResponse({
-        groups: deps.store.getErrorGroups({
+        groups: await deps.store.getErrorGroups({
           ...range,
           ...(source ? { source } : {}),
           limit
@@ -327,18 +327,18 @@ export function handleQuery(
 
     case "error": {
       if (!idParam) return jsonResponse({ ok: false, error: "Missing fingerprint" }, 400);
-      const detail = deps.store.getErrorGroupDetail(idParam, range);
+      const detail = await deps.store.getErrorGroupDetail(idParam, range);
       if (!detail) return jsonResponse({ ok: false, error: "Error group not found" }, 404);
       return jsonResponse(detail);
     }
 
     case "pages":
-      return jsonResponse({ pages: deps.store.getPageMetrics(range) });
+      return jsonResponse({ pages: await deps.store.getPageMetrics(range) });
 
     case "retention":
-      return jsonResponse({ cohorts: deps.store.getRetentionCohorts(range) });
+      return jsonResponse({ cohorts: await deps.store.getRetentionCohorts(range) });
 
     case "impact":
-      return jsonResponse({ buckets: deps.store.getImpactCorrelation(range) });
+      return jsonResponse({ buckets: await deps.store.getImpactCorrelation(range) });
   }
 }

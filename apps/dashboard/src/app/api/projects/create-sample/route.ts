@@ -14,7 +14,7 @@ export async function POST() {
   const { prefix, hash } = generateProjectKey();
   const name = "Sample Storefront";
 
-  const project = store.createProject({
+  const project = await store.createProject({
     ownerId: user.id,
     name,
     slug: slugifyProjectName(name),
@@ -24,7 +24,7 @@ export async function POST() {
   });
 
   const events = buildSampleProjectEvents();
-  const inserted = store.insertEvents(events, project.id);
+  const inserted = await store.insertEvents(events, project.id);
 
   return NextResponse.json({ projectId: project.id, inserted }, { status: 201 });
 }

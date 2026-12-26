@@ -47,11 +47,11 @@ export interface AlertEvaluation {
   totalRequests: number;
 }
 
-export function evaluateProjectAlerts(
+export async function evaluateProjectAlerts(
   project: ProjectRecord,
   store: TelemetryStore,
   nowMs = Date.now()
-): AlertEvaluation {
+): Promise<AlertEvaluation> {
   const empty: AlertEvaluation = {
     shouldAlert: false,
     reasons: [],
@@ -65,7 +65,7 @@ export function evaluateProjectAlerts(
     return empty;
   }
 
-  const overview = store.getOverview({
+  const overview = await store.getOverview({
     fromMs: nowMs - ALERT_WINDOW_MS,
     toMs: nowMs,
     projectId: project.id

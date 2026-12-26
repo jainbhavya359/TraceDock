@@ -36,8 +36,8 @@ export async function POST(req: Request) {
   }
 
   const cutoffMs = Date.now() - config.retentionDays * MS_PER_DAY;
-  const telemetry = store.pruneOlderThan(cutoffMs);
-  const deletedSessions = store.pruneExpiredSessions();
+  const telemetry = await store.pruneOlderThan(cutoffMs);
+  const deletedSessions = await store.pruneExpiredSessions();
 
   return NextResponse.json({
     ok: true,

@@ -31,13 +31,13 @@ describe("accounts, projects, isolation, and connection status", () => {
     store?.close();
   });
 
-  it("hashes passwords with scrypt and validates sessions cleanly", () => {
+  it("hashes passwords with scrypt and validates sessions cleanly", async () => {
     store = new SqliteTelemetryStore(":memory:");
     const pwHash = hashPassword("super-secret-123");
     expect(verifyPassword("super-secret-123", pwHash)).toBe(true);
     expect(verifyPassword("wrong-password", pwHash)).toBe(false);
 
-    const user = store.createUser({
+    const user = await store.createUser({
       email: "Owner@Example.com",
       name: "Alice",
       passwordHash: pwHash
@@ -46,34 +46,34 @@ describe("accounts, projects, isolation, and connection status", () => {
 
     const token = generateSessionToken();
     const tokenHash = hashToken(token);
-    store.createAuthSession({
+    await store.createAuthSession({
       tokenHash,
       userId: user.id,
       expiresAtMs: Date.now() + 60_000
     });
-    expect(store.findUserBySessionTokenHash(tokenHash)?.id).toBe(user.id);
-    expect(store.findUserBySessionTokenHash(tokenHash, Date.now() + 120_000)).toBeNull();
+    expect((await store.findUserBySessionTokenHash(tokenHash))?.id).toBe(user.id);
+    expect(await store.findUserBySessionTokenHash(tokenHash, Date.now() + 120_000)).toBeNull();
 
     // Expired session pruning deletes stale tokens cleanly.
     const expiredHash = hashToken(generateSessionToken());
-    store.createAuthSession({
+    await store.createAuthSession({
       tokenHash: expiredHash,
       userId: user.id,
       expiresAtMs: Date.now() - 10_000
     });
-    expect(store.pruneExpiredSessions()).toBe(1);
+    expect(await store.pruneExpiredSessions()).toBe(1);
   });
 
   it("isolates routes, errors, traces, and connection status strictly per project key", async () => {
     store = new SqliteTelemetryStore(":memory:");
     const deps = { store, config: BASE_CONFIG };
 
-    const alice = store.createUser({
+    const alice = await store.createUser({
       email: "alice@example.com",
       name: "Alice",
       passwordHash: hashPassword("password123")
     });
-    const bob = store.createUser({
+    const bob = await store.createUser({
       email: "bob@example.com",
       name: "Bob",
       passwordHash: hashPassword("password123")
@@ -82,7 +82,7 @@ describe("accounts, projects, isolation, and connection status", () => {
     const keyA = generateProjectKey();
     const keyB = generateProjectKey();
 
-    const projA = store.createProject({
+    const projA = await store.createProject({
       ownerId: alice.id,
       name: "Alpha App",
       slug: "alpha-app",
@@ -90,7 +90,7 @@ describe("accounts, projects, isolation, and connection status", () => {
       keyPrefix: keyA.prefix,
       allowedOrigins: ["http://localhost:3000"]
     });
-    const projB = store.createProject({
+    const projB = await store.createProject({
       ownerId: bob.id,
       name: "Beta App",
       slug: "beta-app",
@@ -100,11 +100,11 @@ describe("accounts, projects, isolation, and connection status", () => {
     });
 
     // Ownership checks
-    expect(store.findProjectByIdForOwner(projA.id, alice.id)?.id).toBe(projA.id);
-    expect(store.findProjectByIdForOwner(projA.id, bob.id)).toBeNull();
+    expect((await store.findProjectByIdForOwner(projA.id, alice.id))?.id).toBe(projA.id);
+    expect(await store.findProjectByIdForOwner(projA.id, bob.id)).toBeNull();
 
     // Initially waiting
-    expect(store.getProjectConnectionStatus(projA.id).state).toBe("waiting");
+    expect((await store.getProjectConnectionStatus(projA.id)).state).toBe("waiting");
 
     const now = Date.now();
     // Server heartbeat + span + error on Alpha App
@@ -210,7 +210,7 @@ describe("accounts, projects, isolation, and connection status", () => {
       deps
     );
     expect(badOrigin.status).toBe(403);
-    const rejectedStatus = store.getProjectConnectionStatus(projB.id, now + 100);
+    const rejectedStatus = await store.getProjectConnectionStatus(projB.id, now + 100);
     expect(rejectedStatus.lastError?.status).toBe(403);
     expect(rejectedStatus.lastError?.message).toContain("http://evil.example.com");
 
@@ -228,39 +228,39 @@ describe("accounts, projects, isolation, and connection status", () => {
     expect(resB.status).toBe(202);
 
     // Status checks
-    const statusA = store.getProjectConnectionStatus(projA.id, now + 5_000);
+    const statusA = await store.getProjectConnectionStatus(projA.id, now + 5_000);
     expect(statusA.state).toBe("connected");
     expect(statusA.serverConnected).toBe(true);
     expect(statusA.browserConnected).toBe(false);
 
-    const statusB = store.getProjectConnectionStatus(projB.id, now + 5_000);
+    const statusB = await store.getProjectConnectionStatus(projB.id, now + 5_000);
     expect(statusB.state).toBe("connected");
     expect(statusB.serverConnected).toBe(false);
     expect(statusB.browserConnected).toBe(true);
 
     // Strict route isolation
     const range = { fromMs: now - 60_000, toMs: now + 60_000 };
-    expect(store.getRouteMetrics({ ...range, projectId: projA.id }).map((r) => r.route)).toEqual([
+    expect((await store.getRouteMetrics({ ...range, projectId: projA.id })).map((r) => r.route)).toEqual([
       "/api/alpha"
     ]);
-    expect(store.getRouteMetrics({ ...range, projectId: projB.id })).toEqual([]);
+    expect(await store.getRouteMetrics({ ...range, projectId: projB.id })).toEqual([]);
 
     // Strict trace isolation
-    expect(store.getTrace("11111111111111111111111111111111", projA.id)).not.toBeNull();
-    expect(store.getTrace("11111111111111111111111111111111", projB.id)).toBeNull();
+    expect(await store.getTrace("11111111111111111111111111111111", projA.id)).not.toBeNull();
+    expect(await store.getTrace("11111111111111111111111111111111", projB.id)).toBeNull();
 
     // Same fingerprint error NEVER leaks sampleRoute or traceId across projects!
-    const errA = store.getErrorGroups({ ...range, projectId: projA.id });
-    const errB = store.getErrorGroups({ ...range, projectId: projB.id });
+    const errA = await store.getErrorGroups({ ...range, projectId: projA.id });
+    const errB = await store.getErrorGroups({ ...range, projectId: projB.id });
     expect(errA[0]?.sampleRoute).toBe("/api/alpha-secret");
     expect(errB[0]?.sampleRoute).toBe("/beta-only");
     expect(errB[0]?.sampleTraceId).toBeNull();
   });
 
-  it("imports legacy unowned events into an owned project", () => {
+  it("imports legacy unowned events into an owned project", async () => {
     store = new SqliteTelemetryStore(":memory:");
     const now = Date.now();
-    store.insertEvents([
+    await store.insertEvents([
       {
         v: TRACEDOCK_PROTOCOL_VERSION,
         event_id: "ffffffffffffffffffffffffffffffff",
@@ -271,15 +271,15 @@ describe("accounts, projects, isolation, and connection status", () => {
         service: "old-web"
       }
     ]);
-    expect(store.getLegacyEventCount()).toBe(1);
+    expect(await store.getLegacyEventCount()).toBe(1);
 
-    const user = store.createUser({
+    const user = await store.createUser({
       email: "imp@example.com",
       name: "Imp",
       passwordHash: hashPassword("password123")
     });
     const key = generateProjectKey();
-    const project = store.createProject({
+    const project = await store.createProject({
       ownerId: user.id,
       name: "Imported",
       slug: "imported",
@@ -288,21 +288,21 @@ describe("accounts, projects, isolation, and connection status", () => {
       allowedOrigins: ["http://localhost:3000"]
     });
 
-    expect(store.assignLegacyEventsToProject(project.id)).toBe(1);
-    expect(store.getLegacyEventCount()).toBe(0);
-    expect(store.getProjectConnectionStatus(project.id, now + 1000).browserConnected).toBe(true);
+    expect(await store.assignLegacyEventsToProject(project.id)).toBe(1);
+    expect(await store.getLegacyEventCount()).toBe(0);
+    expect((await store.getProjectConnectionStatus(project.id, now + 1000)).browserConnected).toBe(true);
   });
 
   it("populates a self-contained sample project with API, DB, errors, and Web Vitals", async () => {
     const { buildSampleProjectEvents } = await import("./sample-data");
     store = new SqliteTelemetryStore(":memory:");
-    const user = store.createUser({
+    const user = await store.createUser({
       email: "sample@example.com",
       name: "Sample",
       passwordHash: hashPassword("password123")
     });
     const key = generateProjectKey();
-    const project = store.createProject({
+    const project = await store.createProject({
       ownerId: user.id,
       name: "Sample Storefront",
       slug: "sample-storefront",
@@ -314,16 +314,16 @@ describe("accounts, projects, isolation, and connection status", () => {
     const now = Date.now();
     const sampleEvents = buildSampleProjectEvents(now);
     expect(sampleEvents.length).toBeGreaterThan(50);
-    const inserted = store.insertEvents(sampleEvents, project.id);
+    const inserted = await store.insertEvents(sampleEvents, project.id);
     expect(inserted).toBe(sampleEvents.length);
 
-    const status = store.getProjectConnectionStatus(project.id, now + 1000);
+    const status = await store.getProjectConnectionStatus(project.id, now + 1000);
     expect(status.serverConnected).toBe(true);
     expect(status.browserConnected).toBe(true);
 
     const range = { fromMs: now - 14 * 86_400_000, toMs: now + 60_000, projectId: project.id };
-    expect(store.getRouteMetrics(range).length).toBeGreaterThanOrEqual(2);
-    expect(store.getPageMetrics(range).length).toBeGreaterThanOrEqual(1);
-    expect(store.getErrorGroups(range).length).toBeGreaterThanOrEqual(1);
+    expect((await store.getRouteMetrics(range)).length).toBeGreaterThanOrEqual(2);
+    expect((await store.getPageMetrics(range)).length).toBeGreaterThanOrEqual(1);
+    expect((await store.getErrorGroups(range)).length).toBeGreaterThanOrEqual(1);
   });
 });
