@@ -190,25 +190,32 @@ export class NodeTelemetryClient {
   }
 }
 
-let globalClient: NodeTelemetryClient | null = null;
-let shutdownInstalled = false;
+const CLIENT_KEY = Symbol.for("tracedock.node.client");
+const SHUTDOWN_KEY = Symbol.for("tracedock.node.shutdownInstalled");
+
+interface TraceDockNodeGlobals {
+  [CLIENT_KEY]?: NodeTelemetryClient | null;
+  [SHUTDOWN_KEY]?: boolean;
+}
+
+const g = globalThis as unknown as TraceDockNodeGlobals;
 
 export function initNodeTelemetry(options: NodeTelemetryOptions): NodeTelemetryClient {
   const client = new NodeTelemetryClient(options);
-  globalClient = client;
+  g[CLIENT_KEY] = client;
   return client;
 }
 
 export function getNodeTelemetry(): NodeTelemetryClient {
-  if (!globalClient) {
+  if (!g[CLIENT_KEY]) {
     // Silent no-op default keeps libraries safe even before initialization.
-    globalClient = new NodeTelemetryClient({ service: "unknown", enabled: false });
+    g[CLIENT_KEY] = new NodeTelemetryClient({ service: "unknown", enabled: false });
   }
-  return globalClient;
+  return g[CLIENT_KEY];
 }
 
 export function resetNodeTelemetry(): void {
-  globalClient = null;
+  g[CLIENT_KEY] = null;
 }
 
 export function captureError(
@@ -231,8 +238,8 @@ export async function shutdownTelemetry(): Promise<void> {
  * flushes cleanly during rolling deploys or container restarts.
  */
 export function installShutdownHooks(): void {
-  if (shutdownInstalled) return;
-  shutdownInstalled = true;
+  if (g[SHUTDOWN_KEY]) return;
+  g[SHUTDOWN_KEY] = true;
 
   const drain = () => {
     void shutdownTelemetry();

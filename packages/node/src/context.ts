@@ -21,7 +21,11 @@ export interface TraceContext {
   sampled?: boolean | undefined;
 }
 
-const storage = new AsyncLocalStorage<TraceContext>();
+const STORAGE_KEY = Symbol.for("tracedock.node.traceStorage");
+const g = globalThis as unknown as {
+  [STORAGE_KEY]?: AsyncLocalStorage<TraceContext>;
+};
+const storage = (g[STORAGE_KEY] ??= new AsyncLocalStorage<TraceContext>());
 
 /**
  * Runs `fn` inside a bound trace context. Every async operation spawned inside

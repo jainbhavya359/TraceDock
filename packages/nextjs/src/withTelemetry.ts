@@ -46,7 +46,7 @@ async function resolveNextAfter(): Promise<AfterFn | null> {
   try {
     // Dynamic specifier keeps `next` a true optional peer dependency at build time.
     const moduleName = "next/server";
-    const mod = (await import(moduleName)) as { after?: AfterFn };
+    const mod = (await import(/* webpackIgnore: true */ moduleName)) as { after?: AfterFn };
     cachedNextAfter = typeof mod.after === "function" ? mod.after : null;
   } catch {
     // Running outside Next.js (Vitest, standalone Node, older Next version).
