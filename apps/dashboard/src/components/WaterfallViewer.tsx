@@ -4,37 +4,17 @@ import { useMemo, useState } from "react";
 import { formatMs } from "@/lib/params";
 import type { TraceSpanNode, TraceWaterfall } from "@/lib/storage/types";
 
-const KIND_STYLES: Record<string, { bar: string; badge: string; label: string }> = {
-  http: {
-    bar: "bg-sky-400",
-    badge: "bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30",
-    label: "HTTP"
-  },
-  db: {
-    bar: "bg-emerald-400",
-    badge: "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30",
-    label: "DB"
-  },
-  external: {
-    bar: "bg-violet-400",
-    badge: "bg-violet-500/15 text-violet-300 ring-1 ring-violet-500/30",
-    label: "EXT"
-  },
-  internal: {
-    bar: "bg-amber-400",
-    badge: "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30",
-    label: "APP"
-  }
+const KIND_STYLES: Record<string, { bar: string; pill: string; label: string }> = {
+  http: { bar: "bg-[#141210]", pill: "td-pill td-pill-dark", label: "HTTP" },
+  db: { bar: "bg-[#1c7c5e]", pill: "td-pill td-pill-good", label: "DB" },
+  external: { bar: "bg-[#5f67d6]", pill: "td-pill td-pill-periwinkle", label: "EXT" },
+  internal: { bar: "bg-[#f5ec2b]", pill: "td-pill td-pill-yellow", label: "APP" }
 };
 
 interface OrderedSpan extends TraceSpanNode {
   depth: number;
 }
 
-/**
- * Flattens spans into depth-first parent-child order so the waterfall visually
- * communicates which DB query or external call belongs to which handler.
- */
 function orderByTree(spans: TraceSpanNode[]): OrderedSpan[] {
   const byParent = new Map<string, TraceSpanNode[]>();
   const spanIds = new Set(spans.map((s) => s.spanId));
@@ -65,168 +45,227 @@ function orderByTree(spans: TraceSpanNode[]): OrderedSpan[] {
 
 export function WaterfallViewer({ trace }: { trace: TraceWaterfall }) {
   const ordered = useMemo(() => orderByTree(trace.spans), [trace.spans]);
+  const [filterKind, setFilterKind] = useState<
+    "all" | "http" | "db" | "external" | "internal" | "error"
+  >("all");
   const [selected, setSelected] = useState<TraceSpanNode | null>(ordered[0] ?? null);
   const total = Math.max(1, trace.totalDurationMs);
 
+  const visible = useMemo(() => {
+    if (filterKind === "all") return ordered;
+    if (filterKind === "error") return ordered.filter((s) => s.status === "error");
+    return ordered.filter((s) => s.kind === filterKind);
+  }, [ordered, filterKind]);
+
+  const errorCount = useMemo(
+    () => ordered.filter((s) => s.status === "error").length,
+    [ordered]
+  );
+
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      <div className="td-card overflow-hidden lg:col-span-2">
-        <div className="grid grid-cols-12 border-b border-[#1e2a3d] bg-[#0c121c] px-4 py-2.5 text-[11px] font-medium tracking-wide text-[#8b9bb4] uppercase">
-          <div className="col-span-5">Span</div>
-          <div className="col-span-5">Timeline (0 → {formatMs(total)})</div>
-          <div className="col-span-2 text-right">Duration</div>
+    <div className="space-y-4">
+      {/* Pill filters */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex flex-wrap rounded-full bg-[#faf9f5] p-1 shadow-[0_1px_2px_rgba(20,18,16,0.04)]">
+          {(
+            [
+              { id: "all", label: `All (${ordered.length})` },
+              { id: "http", label: "HTTP" },
+              { id: "db", label: "DB" },
+              { id: "external", label: "External" },
+              { id: "internal", label: "App" },
+              { id: "error", label: `Errors (${errorCount})` }
+            ] as const
+          ).map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setFilterKind(chip.id)}
+              className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                filterKind === chip.id
+                  ? "bg-[#141210] text-[#faf9f5]"
+                  : "text-[#5c5952] hover:text-[#141210]"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
         </div>
 
-        <div className="divide-y divide-[#182233]">
-          {ordered.map((span) => {
-            const leftPct = Math.min(100, (span.offsetMs / total) * 100);
-            const widthPct = Math.max(1.2, Math.min(100 - leftPct, (span.durationMs / total) * 100));
-            const style = KIND_STYLES[span.kind] ?? KIND_STYLES.internal!;
-            const isError = span.status === "error";
-            const isSelected = selected?.eventId === span.eventId;
-
-            return (
-              <button
-                key={span.eventId}
-                type="button"
-                onClick={() => setSelected(span)}
-                className={`grid w-full grid-cols-12 items-center px-4 py-2.5 text-left transition-colors ${
-                  isSelected ? "bg-sky-500/10" : "hover:bg-[#141e2e]"
-                }`}
-              >
-                <div
-                  className="col-span-5 flex min-w-0 items-center gap-2 pr-3"
-                  style={{ paddingLeft: `${Math.min(span.depth, 5) * 16}px` }}
-                >
-                  <span className={`td-badge shrink-0 ${style.badge}`}>{style.label}</span>
-                  <span
-                    className={`truncate font-mono text-xs ${
-                      isError ? "text-rose-300" : "text-[#e6edf7]"
-                    }`}
-                  >
-                    {span.name}
-                  </span>
-                </div>
-
-                <div className="col-span-5 pr-3">
-                  <div className="relative h-5 w-full rounded bg-[#0a0f18]">
-                    <div
-                      className={`absolute top-1 bottom-1 rounded-sm ${
-                        isError ? "bg-rose-500" : style.bar
-                      }`}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      title={`${span.name}: ${formatMs(span.durationMs)} (+${formatMs(span.offsetMs)})`}
-                    />
-                  </div>
-                </div>
-
-                <div
-                  className={`col-span-2 text-right font-mono text-xs tabular-nums ${
-                    isError ? "text-rose-400" : "text-[#b6c6dd]"
-                  }`}
-                >
-                  {formatMs(span.durationMs)}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <span className="text-[12px] text-[#6d6960]">Select a span to inspect details</span>
       </div>
 
-      {/* Selected span inspector */}
-      <aside className="td-card h-fit p-5">
-        <div className="text-xs font-medium tracking-wide text-[#8b9bb4] uppercase">
-          Span Inspector
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Timeline card */}
+        <div className="td-card p-4 lg:col-span-8">
+          <div className="grid grid-cols-12 items-center px-3 pb-3 font-mono text-[10px] font-medium text-[#8a867e] uppercase">
+            <div className="col-span-5">Span</div>
+            <div className="col-span-5 flex justify-between pr-2">
+              <span>0ms</span>
+              <span>{formatMs(total * 0.5)}</span>
+              <span>{formatMs(total)}</span>
+            </div>
+            <div className="col-span-2 text-right">Time</div>
+          </div>
+
+          <div className="space-y-1.5">
+            {visible.length === 0 ? (
+              <div className="py-10 text-center text-sm text-[#8a867e]">
+                No spans match this filter.
+              </div>
+            ) : (
+              visible.map((span) => {
+                const leftPct = Math.min(100, (span.offsetMs / total) * 100);
+                const widthPct = Math.max(
+                  2,
+                  Math.min(100 - leftPct, (span.durationMs / total) * 100)
+                );
+                const style = KIND_STYLES[span.kind] ?? KIND_STYLES.internal!;
+                const isError = span.status === "error";
+                const isSelected = selected?.eventId === span.eventId;
+
+                return (
+                  <button
+                    key={span.eventId}
+                    type="button"
+                    onClick={() => setSelected(span)}
+                    className={`grid w-full grid-cols-12 items-center rounded-2xl px-3 py-2.5 text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-[#dcdef5]"
+                        : "bg-[#f2f1eb] hover:bg-[#e8e6de]"
+                    }`}
+                  >
+                    <div
+                      className="col-span-5 flex min-w-0 items-center gap-2 pr-2"
+                      style={{ paddingLeft: `${Math.min(span.depth, 5) * 12}px` }}
+                    >
+                      <span className={`${style.pill} shrink-0 text-[9px] px-2 py-0.5`}>
+                        {style.label}
+                      </span>
+                      <span
+                        className={`truncate font-mono text-[12px] font-medium ${
+                          isError ? "text-[#b42318]" : "text-[#141210]"
+                        }`}
+                      >
+                        {span.name}
+                      </span>
+                    </div>
+
+                    <div className="col-span-5 pr-2">
+                      <div className="relative h-3 w-full rounded-full bg-black/6">
+                        <div
+                          className={`absolute inset-y-0 rounded-full ${
+                            isError ? "bg-[#b42318]" : style.bar
+                          }`}
+                          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                          title={`${span.name}: ${formatMs(span.durationMs)} (+${formatMs(span.offsetMs)})`}
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      className={`col-span-2 text-right font-mono text-[11px] font-bold tabular-nums ${
+                        isError ? "text-[#b42318]" : "text-[#141210]"
+                      }`}
+                    >
+                      {formatMs(span.durationMs)}
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>
         </div>
-        {selected ? (
-          <div className="mt-4 space-y-3 text-xs">
-            <div>
-              <div className="text-[#7387a4]">Name</div>
-              <div className="mt-0.5 break-all font-mono text-sm text-white">{selected.name}</div>
-            </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="text-[#7387a4]">Kind</div>
-                <div className="mt-0.5 uppercase text-[#e6edf7]">{selected.kind}</div>
+        {/* Obsidian Inspector Panel */}
+        <aside className="td-obsidian-card h-fit p-6 lg:col-span-4">
+          <div className="text-[11px] font-semibold tracking-wide text-[#a6a098] uppercase">
+            Span Inspector
+          </div>
+          {selected ? (
+            <div className="mt-3 space-y-4 text-[12px]">
+              <div className="break-all font-mono text-[14px] font-semibold text-[#f7f5f0]">
+                {selected.name}
               </div>
-              <div>
-                <div className="text-[#7387a4]">Status</div>
-                <div
-                  className={`mt-0.5 font-medium uppercase ${
-                    selected.status === "error" ? "text-rose-400" : "text-emerald-400"
-                  }`}
-                >
-                  {selected.status}
-                </div>
-              </div>
-              <div>
-                <div className="text-[#7387a4]">Duration</div>
-                <div className="mt-0.5 font-mono text-[#e6edf7] tabular-nums">
-                  {formatMs(selected.durationMs)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[#7387a4]">Offset</div>
-                <div className="mt-0.5 font-mono text-[#e6edf7] tabular-nums">
-                  +{formatMs(selected.offsetMs)}
-                </div>
-              </div>
-            </div>
 
-            {selected.httpStatus !== null ? (
-              <div>
-                <div className="text-[#7387a4]">HTTP Status</div>
-                <div className="mt-0.5 font-mono text-[#e6edf7]">
-                  {selected.httpMethod ?? ""} {selected.httpStatus}
+              <div className="rounded-2xl bg-white/8 p-4">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[#b7b1a8]">Share of trace</span>
+                  <span className="text-[24px] font-bold text-[#f5ec2b] tabular-nums">
+                    {Math.round((selected.durationMs / total) * 100)}%
+                  </span>
+                </div>
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/12">
+                  <div
+                    className={`h-full rounded-full ${
+                      selected.status === "error" ? "bg-[#ff7a6b]" : "bg-[#f5ec2b]"
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.max(3, (selected.durationMs / total) * 100))}%`
+                    }}
+                  />
+                </div>
+                <div className="mt-2 flex justify-between font-mono text-[11px] text-[#b7b1a8] tabular-nums">
+                  <span>{formatMs(selected.durationMs)}</span>
+                  <span>+{formatMs(selected.offsetMs)} offset</span>
                 </div>
               </div>
-            ) : null}
 
-            {selected.dbCollection || selected.dbOperation ? (
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                <div className="text-[11px] font-medium text-emerald-300">Database Span</div>
-                <div className="mt-1 font-mono text-[#e6edf7]">
-                  {selected.dbSystem ?? "db"} · {selected.dbCollection ?? "—"}.
-                  {selected.dbOperation ?? "query"}
-                </div>
-              </div>
-            ) : null}
-
-            {selected.externalHost ? (
-              <div>
-                <div className="text-[#7387a4]">External Host</div>
-                <div className="mt-0.5 font-mono text-violet-300">{selected.externalHost}</div>
-              </div>
-            ) : null}
-
-            {selected.errorMessage ? (
-              <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3">
-                <div className="text-[11px] font-medium text-rose-300">Error</div>
-                <div className="mt-1 break-words font-mono text-xs text-rose-200">
-                  {selected.errorMessage}
-                </div>
-                {selected.fingerprint ? (
-                  <div className="mt-1.5 text-[11px] text-rose-300/80">
-                    fingerprint: <code>{selected.fingerprint}</code>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-white/6 p-3">
+                  <div className="text-[10px] text-[#9b958c] uppercase">Kind</div>
+                  <div className="mt-0.5 font-mono font-semibold uppercase text-[#f7f5f0]">
+                    {selected.kind}
                   </div>
-                ) : null}
+                </div>
+                <div className="rounded-2xl bg-white/6 p-3">
+                  <div className="text-[10px] text-[#9b958c] uppercase">Status</div>
+                  <div
+                    className={`mt-0.5 font-mono font-semibold uppercase ${
+                      selected.status === "error" ? "text-[#ff8a7a]" : "text-[#6ed4b2]"
+                    }`}
+                  >
+                    {selected.status}
+                  </div>
+                </div>
               </div>
-            ) : null}
 
-            <div className="border-t border-[#1e2a3d] pt-3 text-[11px] text-[#7387a4]">
-              <div>span_id: <code className="text-[#b6c6dd]">{selected.spanId}</code></div>
-              {selected.parentSpanId ? (
-                <div className="mt-1">
-                  parent: <code className="text-[#b6c6dd]">{selected.parentSpanId}</code>
+              {selected.dbCollection || selected.dbOperation ? (
+                <div className="rounded-2xl bg-[#1c7c5e]/25 p-3.5 text-[#c7f2e4]">
+                  <div className="text-[10px] font-semibold uppercase opacity-80">Database</div>
+                  <div className="mt-1 font-mono text-[12px]">
+                    {selected.dbSystem ?? "db"} · {selected.dbCollection ?? "—"}.
+                    {selected.dbOperation ?? "query"}
+                  </div>
                 </div>
               ) : null}
+
+              {selected.externalHost ? (
+                <div className="rounded-2xl bg-[#dcdef5]/15 p-3.5 text-[#dcdef5]">
+                  <div className="text-[10px] font-semibold uppercase opacity-80">External host</div>
+                  <div className="mt-1 font-mono text-[12px]">{selected.externalHost}</div>
+                </div>
+              ) : null}
+
+              {selected.errorMessage ? (
+                <div className="rounded-2xl bg-[#f0b0a1] p-3.5 text-[#141210]">
+                  <div className="text-[10px] font-bold uppercase text-[#6a1f14]">Failure</div>
+                  <div className="mt-1 break-words font-mono text-[12px]">
+                    {selected.errorMessage}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="space-y-1 border-t border-white/10 pt-3 font-mono text-[10px] text-[#9b958c]">
+                <div>span: {selected.spanId}</div>
+                {selected.parentSpanId ? <div>parent: {selected.parentSpanId}</div> : null}
+              </div>
             </div>
-          </div>
-        ) : (
-          <p className="mt-3 text-xs text-[#7387a4]">Click a span row to inspect details.</p>
-        )}
-      </aside>
+          ) : (
+            <p className="mt-3 text-xs text-[#a6a098]">Select a span row to inspect details.</p>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

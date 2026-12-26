@@ -1,56 +1,159 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  --td-bg: #090d14;
-  --td-surface: #0f1622;
-  --td-surface-hover: #141e2e;
-  --td-border: #1e2a3d;
-  --td-text: #e6edf7;
-  --td-muted: #8b9bb4;
-  --td-accent: #38bdf8;
-  --td-accent-soft: rgba(56, 189, 248, 0.12);
+  /* Tactile Health Instrument — Pebble × Obsidian × Acid Yellow × Periwinkle × Blush */
+  --td-canvas: #ecebe4;
+  --td-surface: #faf9f5;
+  --td-surface-soft: #f2f1eb;
+  --td-obsidian: #141210;
+  --td-obsidian-2: #1f1b18;
+  --td-yellow: #f5ec2b;
+  --td-periwinkle: #dcdef5;
+  --td-periwinkle-deep: #43499e;
+  --td-blush: #f0b0a1;
+  --td-blush-soft: #f8dfd9;
+  --td-sage: #1c7c5e;
+  --td-sage-soft: #d9efe7;
+  --td-amber: #a86408;
+  --td-amber-soft: #f8ebd3;
+  --td-crimson: #b42318;
+  --td-crimson-soft: #fae1df;
+  --td-ink: #141210;
+  --td-body: #4b4842;
+  --td-muted: #8a867e;
+  --td-hairline: rgba(20, 18, 16, 0.065);
 }
 
 html,
 body {
-  background: var(--td-bg);
-  color: var(--td-text);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: var(--td-canvas);
+  color: var(--td-ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Soft tactile white card */
 .td-card {
   background: var(--td-surface);
-  border: 1px solid var(--td-border);
-  border-radius: 12px;
+  border-radius: 26px;
+  border: 1px solid var(--td-hairline);
+  box-shadow: 0 1px 2px rgba(20, 18, 16, 0.03);
 }
 
-.td-badge {
+/* Soft secondary surface card (nested rows / callouts) */
+.td-row {
+  background: var(--td-surface-soft);
+  border-radius: 20px;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.td-row:hover {
+  background: #e6e4db;
+}
+
+/* Signature obsidian radial hero card */
+.td-obsidian-card {
+  background:
+    radial-gradient(circle at 50% 44%, rgba(224, 152, 128, 0.22) 0%, rgba(20, 18, 16, 0) 58%),
+    linear-gradient(180deg, #1d1916 0%, #11100e 100%);
+  color: #f7f5f0;
+  border-radius: 30px;
+}
+
+/* Signature floating obsidian bottom pill dock */
+.td-dock {
+  background: rgba(20, 18, 16, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-radius: 9999px;
+  box-shadow:
+    0 18px 40px -12px rgba(20, 18, 16, 0.42),
+    0 4px 12px rgba(20, 18, 16, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+.td-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
   border-radius: 9999px;
-  padding: 0.125rem 0.5rem;
+  padding: 0.22rem 0.65rem;
   font-size: 0.72rem;
-  font-weight: 500;
-  line-height: 1.25rem;
+  font-weight: 600;
+  line-height: 1rem;
+  white-space: nowrap;
 }
 
-/* Refined dark scrollbars for trace waterfalls and stack traces */
+.td-pill-good {
+  background: var(--td-sage-soft);
+  color: var(--td-sage);
+}
+
+.td-pill-warn {
+  background: var(--td-amber-soft);
+  color: var(--td-amber);
+}
+
+.td-pill-danger {
+  background: var(--td-crimson-soft);
+  color: var(--td-crimson);
+}
+
+.td-pill-periwinkle {
+  background: var(--td-periwinkle);
+  color: var(--td-periwinkle-deep);
+}
+
+.td-pill-blush {
+  background: var(--td-blush-soft);
+  color: #8f2d1f;
+}
+
+.td-pill-yellow {
+  background: var(--td-yellow);
+  color: #141210;
+}
+
+.td-pill-dark {
+  background: var(--td-obsidian);
+  color: #f7f5f0;
+}
+
+.td-pill-muted {
+  background: #e9e7df;
+  color: var(--td-body);
+}
+
+/* Soft subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b1019;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #23324a;
+  background: rgba(20, 18, 16, 0.16);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #304564;
+  background: rgba(20, 18, 16, 0.28);
+}
+
+.td-code-dark::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
 }

@@ -5,18 +5,16 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
-  BarChart3,
-  Clock,
-  GitBranch,
-  LayoutDashboard,
+  Home,
+  Layers,
   Users
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/api-performance", label: "API Performance", icon: Activity },
+  { href: "/", label: "Summary", icon: Home },
+  { href: "/api-performance", label: "Traces", icon: Activity },
   { href: "/errors", label: "Errors", icon: AlertTriangle },
-  { href: "/retention", label: "Pages & Retention", icon: Users }
+  { href: "/retention", label: "Retention", icon: Users }
 ];
 
 const RANGES = ["24h", "7d", "14d", "30d"] as const;
@@ -51,20 +49,92 @@ export function AppShell({
   };
 
   return (
-    <div className="flex min-h-screen bg-[#090d14] text-[#e6edf7]">
-      {/* Fixed left navigation rail */}
-      <aside className="hidden w-60 shrink-0 border-r border-[#1e2a3d] bg-[#0c121c] md:flex md:flex-col">
-        <div className="flex h-16 items-center gap-2.5 border-b border-[#1e2a3d] px-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-500/30">
-            <GitBranch className="h-4 w-4" />
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-white">TraceDock</div>
-            <div className="text-[11px] text-[#8b9bb4]">Observability</div>
+    <div className="min-h-screen bg-[#ecebe4] text-[#141210]">
+      {/* Quiet, airy top bar — inspired by limehealth & periwinkle banking headers */}
+      <header className="sticky top-0 z-30 bg-[#ecebe4]/88 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
+          {/* Brand */}
+          <Link href={linkWithFilters("/")} className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#141210] text-[#f5ec2b] shadow-sm">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="h-4.5 w-4.5"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="9" cy="12" r="4.5" stroke="#f5ec2b" />
+                <circle cx="15" cy="12" r="4.5" stroke="#faf9f5" />
+              </svg>
+            </div>
+            <div className="text-[19px] leading-none tracking-tight">
+              <span className="font-extrabold text-[#141210]">trace</span>
+              <span className="font-normal text-[#6d6960]">dock</span>
+            </div>
+          </Link>
+
+          {/* Right pill controls */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Segmented Window Toggle (Image 1 Premium/Basic pill style) */}
+            <div className="inline-flex items-center rounded-full bg-[#faf9f5] p-1 shadow-[0_1px_2px_rgba(20,18,16,0.04)]">
+              {RANGES.map((r) => {
+                const selected = currentRange === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => router.push(`${pathname}?${buildQuery({ range: r })}`)}
+                    className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all cursor-pointer ${
+                      selected
+                        ? "bg-[#141210] text-[#faf9f5]"
+                        : "text-[#5c5952] hover:text-[#141210]"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Service scope pill */}
+            <div className="flex items-center gap-2 rounded-full bg-[#faf9f5] px-3.5 py-2 shadow-[0_1px_2px_rgba(20,18,16,0.04)]">
+              <Layers className="h-3.5 w-3.5 text-[#6d6960]" />
+              <label htmlFor="td-service-select" className="sr-only">
+                Filter by service
+              </label>
+              <select
+                id="td-service-select"
+                value={currentService}
+                onChange={(e) =>
+                  router.push(`${pathname}?${buildQuery({ service: e.target.value })}`)
+                }
+                className="bg-transparent text-[12px] font-semibold text-[#141210] outline-none cursor-pointer pr-1"
+              >
+                <option value="">All services</option>
+                {services.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
+      </header>
 
-        <nav className="flex-1 space-y-1 p-3">
+      {/* Main canvas with generous breathing room above the floating dock */}
+      <main className="mx-auto w-full max-w-[1280px] px-5 pt-2 pb-32 md:px-8">
+        {children}
+      </main>
+
+      {/* Floating Obsidian Pill Bottom Navigation Dock (directly inspired by Image 2) */}
+      <div className="pointer-events-none fixed right-0 bottom-5 left-0 z-40 flex justify-center px-4">
+        <nav
+          aria-label="Primary navigation"
+          className="td-dock pointer-events-auto flex items-center gap-1.5 p-2"
+        >
           {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
             const active =
               href === "/"
@@ -77,85 +147,32 @@ export function AppShell({
               <Link
                 key={href}
                 href={linkWithFilters(href)}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                aria-label={label}
+                className={`flex items-center gap-2 rounded-full transition-all duration-200 ${
                   active
-                    ? "bg-sky-500/12 text-sky-300 ring-1 ring-sky-500/25"
-                    : "text-[#9cb0cc] hover:bg-[#141e2e] hover:text-white"
+                    ? "bg-[#f6f4ee] px-4 py-2.5 text-[13px] font-bold text-[#141210]"
+                    : "px-3.5 py-2.5 text-[#c8c4bc] hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span>{label}</span>
+                <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={active ? 2.2 : 1.8} />
+                {active ? <span className="whitespace-nowrap">{label}</span> : null}
               </Link>
             );
           })}
+
+          {/* Subtle status dot accent inside dock */}
+          <div
+            className="mx-1 hidden h-6 w-px bg-white/12 sm:block"
+            aria-hidden="true"
+          />
+          <div
+            className="hidden items-center gap-1.5 rounded-full bg-white/8 px-3 py-2 font-mono text-[10px] text-[#dedad0] sm:flex"
+            title="Ingestion endpoint: POST /api/v1/ingest"
+          >
+            <span className="h-2 w-2 rounded-full bg-[#f5ec2b]" />
+            <span>SQLite</span>
+          </div>
         </nav>
-
-        <div className="border-t border-[#1e2a3d] p-4 text-[11px] text-[#6d809c]">
-          <div className="flex items-center gap-1.5 font-medium text-[#8b9bb4]">
-            <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
-            Local SQLite Store
-          </div>
-          <p className="mt-1 leading-relaxed">
-            Ingest endpoint: <code className="text-sky-300/90">/api/v1/ingest</code>
-          </p>
-        </div>
-      </aside>
-
-      {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 flex-wrap items-center justify-between gap-3 border-b border-[#1e2a3d] bg-[#090d14]/90 px-6 backdrop-blur">
-          <div className="flex items-center gap-2 md:hidden">
-            <GitBranch className="h-4 w-4 text-sky-400" />
-            <span className="text-sm font-semibold">TraceDock</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs text-[#8b9bb4]">
-            <Clock className="h-3.5 w-3.5" />
-            <span>Window:</span>
-            <div className="inline-flex rounded-lg border border-[#1e2a3d] bg-[#0f1622] p-0.5">
-              {RANGES.map((r) => {
-                const selected = currentRange === r;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => router.push(`${pathname}?${buildQuery({ range: r })}`)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      selected
-                        ? "bg-sky-500/20 text-sky-300"
-                        : "text-[#8b9bb4] hover:text-white"
-                    }`}
-                  >
-                    {r}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <label htmlFor="td-service-select" className="text-[#8b9bb4]">
-              Service:
-            </label>
-            <select
-              id="td-service-select"
-              value={currentService}
-              onChange={(e) =>
-                router.push(`${pathname}?${buildQuery({ service: e.target.value })}`)
-              }
-              className="rounded-lg border border-[#1e2a3d] bg-[#0f1622] px-2.5 py-1.5 text-xs text-[#e6edf7] outline-none focus:border-sky-500/60"
-            >
-              <option value="">All services</option>
-              {services.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-6">{children}</main>
       </div>
     </div>
   );

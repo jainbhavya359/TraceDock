@@ -1,11 +1,6 @@
-import Link from "next/link";
+import { ApiPerformanceClient } from "@/components/ApiPerformanceClient";
 import { RouteLatencyChart } from "@/components/Charts";
-import {
-  formatMs,
-  formatPercent,
-  formatRelative,
-  parseDashboardFilter
-} from "@/lib/params";
+import { formatMs, formatPercent, parseDashboardFilter } from "@/lib/params";
 import { getRuntime } from "@/lib/runtime";
 
 export const dynamic = "force-dynamic";
@@ -20,172 +15,90 @@ export default async function ApiPerformancePage({
   const range = { fromMs: filter.fromMs, toMs: filter.toMs, service: filter.service };
 
   const routes = store.getRouteMetrics(range);
-  const traces = store.getRecentTraces({ ...range, limit: 30 });
+  const traces = store.getRecentTraces({ ...range, limit: 40 });
+
+  const slowest = routes[0];
+  const worstErrorRoute = [...routes].sort((a, b) => b.error5xx - a.error5xx)[0];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight text-white">
-          API Performance & Bottlenecks
-        </h1>
-        <p className="mt-1 text-sm text-[#8b9bb4]">
-          True linear-interpolated percentiles (`p50`/`p95`/`p99`) with slowest child-span attribution.
+      <header className="pt-1">
+        <p className="text-[14px] font-medium text-[#6d6960]">
+          Performance & distributed traces · Last {filter.rangeKey}
         </p>
-      </div>
+        <h1 className="mt-1 text-[34px] leading-[1.08] font-bold tracking-tight text-[#141210] md:text-[40px]">
+          API & Traces{" "}
+          <span className="font-medium text-[#8a867e]">({routes.length})</span>
+        </h1>
+      </header>
 
-      <section className="td-card p-5">
-        <h2 className="mb-3 text-sm font-medium text-white">Latency Distribution by Route</h2>
+      {/* Bold Yellow + Obsidian Spotlight Deck */}
+      {routes.length > 0 ? (
+        <section className="grid gap-5 md:grid-cols-2">
+          <div className="rounded-[28px] bg-[#f5ec2b] p-6 text-[#141210]">
+            <div className="text-[12px] font-semibold text-[#4d4913]">Slowest endpoint</div>
+            <div className="mt-2 truncate font-mono text-[18px] font-bold">
+              {slowest?.method} {slowest?.route}
+            </div>
+            <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+              <span className="text-[36px] leading-none font-bold">{formatMs(slowest?.p95Ms)}</span>
+              <span className="text-[13px] font-semibold text-[#4d4913]">p95 latency</span>
+            </div>
+            <p className="mt-2 text-[12px] text-[#3d3a10]">
+              {slowest?.topSlowSpan
+                ? `Primary driver: ${slowest.topSlowSpan.name} (${slowest.topSlowSpan.sharePercent}% share).`
+                : `Median p50 is ${formatMs(slowest?.p50Ms)} · worst 1% reaches ${formatMs(slowest?.p99Ms)}.`}
+            </p>
+          </div>
+
+          <div className="td-obsidian-card p-6">
+            <div className="text-[12px] font-semibold text-[#b5afa7]">Reliability hotspot</div>
+            {worstErrorRoute && worstErrorRoute.error5xx > 0 ? (
+              <>
+                <div className="mt-2 truncate font-mono text-[18px] font-bold text-[#f7f5f0]">
+                  {worstErrorRoute.method} {worstErrorRoute.route}
+                </div>
+                <div className="mt-3 flex items-baseline gap-2 tabular-nums">
+                  <span className="text-[36px] leading-none font-bold text-[#f0b0a1]">
+                    {worstErrorRoute.error5xx}
+                  </span>
+                  <span className="text-[13px] font-semibold text-[#b5afa7]">server 5xx errors</span>
+                </div>
+                <p className="mt-2 text-[12px] text-[#b7b1a8]">
+                  {formatPercent(worstErrorRoute.errorRate)} total error rate across{" "}
+                  {worstErrorRoute.count.toLocaleString()} requests.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 text-[22px] font-bold text-[#6ed4b2]">
+                  Zero 5xx failures
+                </div>
+                <p className="mt-2 text-[13px] text-[#b7b1a8]">
+                  Every tracked API route completed cleanly during this window.
+                </p>
+              </>
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {/* Comparison Chart */}
+      <section className="td-card p-6">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-[18px] font-bold tracking-tight text-[#141210]">
+              Latency distribution
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[#6d6960]">
+              p50 typical user · p95 slow 5% · p99 worst 1% tail (dashed lines at 200ms & 1s).
+            </p>
+          </div>
+        </div>
         <RouteLatencyChart routes={routes} />
       </section>
 
-      <section className="td-card overflow-hidden">
-        <div className="border-b border-[#1e2a3d] px-5 py-3.5">
-          <h2 className="text-sm font-medium text-white">Route Breakdown</h2>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#1e2a3d] bg-[#0c121c] text-[11px] font-medium tracking-wide text-[#8b9bb4] uppercase">
-              <tr>
-                <th className="px-4 py-2.5">Route</th>
-                <th className="px-3 py-2.5 text-right">Requests</th>
-                <th className="px-3 py-2.5 text-right">p50</th>
-                <th className="px-3 py-2.5 text-right">p95</th>
-                <th className="px-3 py-2.5 text-right">p99</th>
-                <th className="px-3 py-2.5 text-right">4xx / 5xx</th>
-                <th className="px-3 py-2.5 text-right">Error %</th>
-                <th className="px-4 py-2.5">Slowest Span Contributor</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#182233]">
-              {routes.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-[#7387a4]">
-                    No API routes recorded in this window.
-                  </td>
-                </tr>
-              ) : (
-                routes.map((r) => (
-                  <tr key={`${r.method}:${r.route}`} className="hover:bg-[#141e2e]">
-                    <td className="px-4 py-3 font-mono text-[#e6edf7]">
-                      <span className="mr-2 rounded bg-[#182438] px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-                        {r.method}
-                      </span>
-                      {r.route}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#cbd8eb]">
-                      {r.count}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-emerald-300">
-                      {formatMs(r.p50Ms)}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-sky-300">
-                      {formatMs(r.p95Ms)}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-amber-300">
-                      {formatMs(r.p99Ms)}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-[#9cb0cc]">
-                      {r.error4xx} /{" "}
-                      <span className={r.error5xx > 0 ? "text-rose-400" : ""}>{r.error5xx}</span>
-                    </td>
-                    <td
-                      className={`px-3 py-3 text-right font-mono tabular-nums ${
-                        r.errorRate >= 5
-                          ? "text-rose-400"
-                          : r.errorRate > 0
-                            ? "text-amber-300"
-                            : "text-[#8b9bb4]"
-                      }`}
-                    >
-                      {formatPercent(r.errorRate)}
-                    </td>
-                    <td className="px-4 py-3 text-[#9cb0cc]">
-                      {r.topSlowSpan ? (
-                        <div>
-                          <span className="font-mono text-emerald-300/90">{r.topSlowSpan.name}</span>{" "}
-                          <span className="text-[11px] text-[#7387a4]">
-                            ({formatMs(r.topSlowSpan.avgDurationMs)} · {r.topSlowSpan.sharePercent}%)
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-[#566985]">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="td-card overflow-hidden">
-        <div className="border-b border-[#1e2a3d] px-5 py-3.5">
-          <h2 className="text-sm font-medium text-white">Recent Request Traces</h2>
-          <p className="text-xs text-[#8b9bb4]">
-            Click any trace ID to inspect its full waterfall (API → DB → external calls).
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#1e2a3d] bg-[#0c121c] text-[11px] font-medium tracking-wide text-[#8b9bb4] uppercase">
-              <tr>
-                <th className="px-4 py-2.5">Trace ID</th>
-                <th className="px-3 py-2.5">Route</th>
-                <th className="px-3 py-2.5">Status</th>
-                <th className="px-3 py-2.5 text-right">Duration</th>
-                <th className="px-3 py-2.5 text-right">Spans</th>
-                <th className="px-4 py-2.5 text-right">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#182233]">
-              {traces.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#7387a4]">
-                    No traces recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                traces.map((t) => (
-                  <tr key={t.traceId} className="hover:bg-[#141e2e]">
-                    <td className="px-4 py-2.5 font-mono">
-                      <Link
-                        href={`/traces/${t.traceId}?${filter.queryString}`}
-                        className="text-sky-400 hover:text-sky-300 hover:underline"
-                      >
-                        {t.traceId.slice(0, 12)}…
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[#e6edf7]">
-                      {t.method ?? "—"} {t.route ?? "—"}
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <span
-                        className={`td-badge ${
-                          t.status === "error"
-                            ? "bg-rose-500/15 text-rose-300"
-                            : "bg-emerald-500/15 text-emerald-300"
-                        }`}
-                      >
-                        {t.httpStatus ?? t.status}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#d6e0f0]">
-                      {formatMs(t.durationMs)}
-                    </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-[#9cb0cc]">
-                      {t.spanCount}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-[#7387a4]">
-                      {formatRelative(t.startedAtMs)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <ApiPerformanceClient routes={routes} traces={traces} queryString={filter.queryString} />
     </div>
   );
 }
