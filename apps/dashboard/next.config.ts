@@ -13,7 +13,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["node:sqlite"],
+  serverExternalPackages: ["node:sqlite", "pg"],
   transpilePackages: ["@tracedock-dev/core"],
   turbopack: {
     root: path.resolve(import.meta.dirname, "../..")

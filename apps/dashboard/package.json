@@ -4,6 +4,9 @@
   "private": true,
   "description": "Integrated ingestion API, query API, local-first SQLite storage adapter, and observability dashboard UI.",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "dependencies": {
     "@tracedock-dev/core": "0.1.0",
     "lucide-react": "^0.562.0",
@@ -15,10 +18,12 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/node": "^22.13.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "tailwindcss": "^4"
+    "tailwindcss": "^4",
+    "typescript": "^5.8.2"
   },
   "scripts": {
     "dev": "next dev -p 3001",
