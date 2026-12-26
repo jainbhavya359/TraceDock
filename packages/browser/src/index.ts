@@ -13,10 +13,14 @@ import { observeWebVitals, rateVital } from "./vitals.js";
 
 export const TRACEDOCK_BROWSER_VERSION = "0.1.0";
 
+export const DEFAULT_BROWSER_ENDPOINT = "http://localhost:3001/api/v1/ingest";
+
 export interface BrowserTelemetryOptions {
-  endpoint: string;
+  endpoint?: string | undefined;
   apiKey?: string | undefined;
-  service: string;
+  /** Short alias for `apiKey` (accepts a per-project `td_prj_...` key). */
+  key?: string | undefined;
+  service?: string | undefined;
   env?: string | undefined;
   release?: string | undefined;
   maxBatchSize?: number | undefined;
@@ -53,6 +57,11 @@ export interface BrowserTelemetryClient {
 }
 
 export function initTraceDock(options: BrowserTelemetryOptions): BrowserTelemetryClient {
+  const resolvedEndpoint = options.endpoint ?? DEFAULT_BROWSER_ENDPOINT;
+  const resolvedApiKey = options.key ?? options.apiKey;
+  const resolvedService =
+    options.service?.trim() ||
+    (typeof location !== "undefined" && location.hostname ? location.hostname : "web-app");
   const maxBatch = options.maxBatchSize ?? 15;
   const intervalMs = options.flushIntervalMs ?? 5000;
   const queue: QueuedEvent[] = [];
@@ -65,7 +74,7 @@ export function initTraceDock(options: BrowserTelemetryOptions): BrowserTelemetr
     v: 1,
     event_id: hexId(16),
     ts: Date.now(),
-    service: options.service,
+    service: resolvedService,
     session_id: getSessionId(),
     visitor_id: getVisitorId(),
     ...(options.env ? { env: options.env } : {}),
@@ -85,7 +94,7 @@ export function initTraceDock(options: BrowserTelemetryOptions): BrowserTelemetr
       sdk: `@tracedock/browser@${TRACEDOCK_BROWSER_VERSION}`,
       events
     });
-    sendPayload(options.endpoint, options.apiKey, body, unload);
+    sendPayload(resolvedEndpoint, resolvedApiKey, body, unload);
   };
 
   const enqueue = (event: QueuedEvent) => {
@@ -204,16 +213,19 @@ export function initTraceDock(options: BrowserTelemetryOptions): BrowserTelemetr
     window.addEventListener("popstate", onRouteChange);
     document.addEventListener("visibilitychange", onVisibility);
 
-    const stopVitals = observeWebVitals((metric, value) => {
-      enqueue({
-        ...base(),
-        type: "vital",
-        metric,
-        value,
-        rating: rateVital(metric, value),
-        path: currentPath
-      });
-    });
+    const stopVitals = observeWebVitals(
+      (metric, value) => {
+        enqueue({
+          ...base(),
+          type: "vital",
+          metric,
+          value,
+          rating: rateVital(metric, value),
+          path: currentPath
+        });
+      },
+      () => flush(false)
+    );
 
     cleanups.push(() => {
       history.pushState = origPush;

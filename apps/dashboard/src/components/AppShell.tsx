@@ -55,7 +55,7 @@ export function AppShell({
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
           {/* Brand */}
           <Link href={linkWithFilters("/")} className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#141210] text-[#f5ec2b] shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#141210] text-[#5b9cf6] shadow-sm">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -65,7 +65,7 @@ export function AppShell({
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <circle cx="9" cy="12" r="4.5" stroke="#f5ec2b" />
+                <circle cx="9" cy="12" r="4.5" stroke="#5b9cf6" />
                 <circle cx="15" cy="12" r="4.5" stroke="#faf9f5" />
               </svg>
             </div>
@@ -169,7 +169,7 @@ export function AppShell({
             className="hidden items-center gap-1.5 rounded-full bg-white/8 px-3 py-2 font-mono text-[10px] text-[#dedad0] sm:flex"
             title="Ingestion endpoint: POST /api/v1/ingest"
           >
-            <span className="h-2 w-2 rounded-full bg-[#f5ec2b]" />
+            <span className="h-2 w-2 rounded-full bg-[#5b9cf6]" />
             <span>SQLite</span>
           </div>
         </nav>

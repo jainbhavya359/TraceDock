@@ -13,6 +13,7 @@
  */
 import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock/core";
 import {
+  connectTraceDock as connectNodeTraceDock,
   getNodeTelemetry,
   initNodeTelemetry,
   installShutdownHooks,
@@ -203,5 +204,28 @@ export function createInstrumentationRegister(options: NodeTelemetryOptions) {
     }
     initNodeTelemetry(options);
     installShutdownHooks();
+  };
+}
+
+/**
+ * 2-line Next.js App Router setup for `src/instrumentation.ts`:
+ *
+ * ```ts
+ * import { connectTraceDock } from "@tracedock/nextjs";
+ * export const register = connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
+ * ```
+ *
+ * Automatically skips the Edge runtime, initializes shared global telemetry,
+ * installs shutdown hooks, and sends a `tracedock.connected` heartbeat so the
+ * dashboard shows the project as Connected as soon as the app boots.
+ */
+export function connectTraceDock(
+  options: NodeTelemetryOptions & { sendPing?: boolean | undefined }
+) {
+  return function register(): void {
+    if (process.env.NEXT_RUNTIME && process.env.NEXT_RUNTIME !== "nodejs") {
+      return;
+    }
+    connectNodeTraceDock(options);
   };
 }

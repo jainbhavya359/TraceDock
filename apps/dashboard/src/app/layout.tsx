@@ -1,20 +1,11 @@
-/**
- * @tracedock/dashboard — Root layout.
- *
- * Loads distinct services once on the server so the header service selector
- * stays hydrated without leaking any read API key to client code.
- */
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { Suspense } from "react";
-import { AppShell } from "@/components/AppShell";
-import { getRuntime } from "@/lib/runtime";
+import { IBM_Plex_Mono, Inter } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-jakarta"
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter"
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
@@ -26,25 +17,16 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "TraceDock — Observability",
   description:
-    "Systematic observability for API performance, trace waterfalls, grouped errors, Web Vitals, and retention impact."
+    "Project-isolated telemetry dashboard for API performance, trace waterfalls, grouped errors, and user retention."
 };
 
 export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  let services: string[] = [];
-  try {
-    services = getRuntime().store.getServices();
-  } catch {
-    services = [];
-  }
-
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${ibmPlexMono.variable}`}>
-      <body className="min-h-screen bg-[#ecebe4] text-[#141210] antialiased selection:bg-[#f5ec2b] selection:text-[#141210]">
-        <Suspense fallback={<div className="min-h-screen bg-[#ecebe4]" />}>
-          <AppShell services={services}>{children}</AppShell>
-        </Suspense>
+    <html lang="en" className={`${inter.variable} ${ibmPlexMono.variable} dark`}>
+      <body className="min-h-screen bg-[#09090b] text-[#fafafa] antialiased selection:bg-[#5b9cf6]/30 selection:text-white">
+        {children}
       </body>
     </html>
   );

@@ -12,6 +12,7 @@ export interface DashboardConfig {
   publicIngestKey: string | null;
   serverIngestKey: string | null;
   readKey: string | null;
+  cronSecret: string | null;
   allowedOrigins: string[];
   maxBatchBytes: number;
   maxBatchEvents: number;
@@ -38,6 +39,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): DashboardConfi
     publicIngestKey: env.TRACEDOCK_PUBLIC_INGEST_KEY?.trim() || null,
     serverIngestKey: env.TRACEDOCK_SERVER_INGEST_KEY?.trim() || null,
     readKey: env.TRACEDOCK_READ_KEY?.trim() || null,
+    cronSecret: env.TRACEDOCK_CRON_SECRET?.trim() || null,
     allowedOrigins,
     maxBatchBytes: parsePositiveInt(env.TRACEDOCK_MAX_BATCH_BYTES, 262_144),
     maxBatchEvents: parsePositiveInt(env.TRACEDOCK_MAX_BATCH_EVENTS, 200),

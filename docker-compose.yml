@@ -1,0 +1,22 @@
+services:
+  tracedock:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tracedock
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      TRACEDOCK_DB_PATH: /data/tracedock.db
+      TRACEDOCK_RETENTION_DAYS: ${TRACEDOCK_RETENTION_DAYS:-30}
+      TRACEDOCK_ALLOWED_ORIGINS: ${TRACEDOCK_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001}
+      TRACEDOCK_CRON_SECRET: ${TRACEDOCK_CRON_SECRET:-change-me-in-production}
+      TRACEDOCK_RATE_LIMIT_PER_MIN: ${TRACEDOCK_RATE_LIMIT_PER_MIN:-120}
+    volumes:
+      - tracedock_data:/data
+
+volumes:
+  tracedock_data:

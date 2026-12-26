@@ -1,16 +1,13 @@
 /**
  * @tracedock/dashboard — Local-first SQLite `TelemetryStore` adapter.
  *
- * Why Node 22 built-in `node:sqlite` (`DatabaseSync`):
- * - Zero native C++ build steps on Windows (no `node-gyp` failures).
- * - Zero Docker or cloud daemon required for local-first observability.
- * - Real relational tables + composite indexes solve the unindexed `Mixed`
- *   blob bottleneck while keeping our schema easy to inspect and migrate.
- *
- * Note: `node:sqlite` is currently flagged experimental in Node 22. Isolating
- * it behind `TelemetryStore` means swapping to `better-sqlite3`, PostgreSQL,
- * or ClickHouse later changes zero route handlers or UI code.
+ * Supports:
+ * - Zero-setup local observability via Node 22's built-in `node:sqlite`.
+ * - User accounts (`users`), opaque session tokens (`auth_sessions`), and
+ *   project isolation (`projects` + `project_id` columns on telemetry tables).
+ * - Automatic idempotent schema migration when upgrading an older local DB.
  */
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -40,6 +37,9 @@ import type {
   ImpactCorrelationBucket,
   OverviewMetrics,
   PageMetric,
+  ProjectConnectionState,
+  ProjectConnectionStatus,
+  ProjectRecord,
   PruneResult,
   RecentTraceSummary,
   RecentTracesQuery,
@@ -49,12 +49,52 @@ import type {
   TelemetryStore,
   TimeRangeQuery,
   TraceSpanNode,
-  TraceWaterfall
+  TraceWaterfall,
+  UserRecord,
+  UserWithPassword
 } from "./types";
 
+const CONNECTED_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
 const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  expires_at_ms INTEGER NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  key_prefix TEXT NOT NULL,
+  key_hash TEXT NOT NULL UNIQUE,
+  allowed_origins_json TEXT NOT NULL,
+  created_at_ms INTEGER NOT NULL,
+  last_event_at_ms INTEGER,
+  last_server_event_at_ms INTEGER,
+  last_browser_event_at_ms INTEGER,
+  FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects (owner_id);
+
 CREATE TABLE IF NOT EXISTS events (
   event_id TEXT PRIMARY KEY,
+  project_id TEXT,
   type TEXT NOT NULL,
   ts INTEGER NOT NULL,
   service TEXT NOT NULL,
@@ -88,6 +128,7 @@ CREATE INDEX IF NOT EXISTS idx_events_session_ts ON events (session_id, ts);
 
 CREATE TABLE IF NOT EXISTS spans (
   event_id TEXT PRIMARY KEY,
+  project_id TEXT,
   trace_id TEXT NOT NULL,
   span_id TEXT NOT NULL,
   parent_span_id TEXT,
@@ -131,6 +172,7 @@ CREATE TABLE IF NOT EXISTS error_groups (
 
 CREATE TABLE IF NOT EXISTS error_occurrences (
   event_id TEXT PRIMARY KEY,
+  project_id TEXT,
   fingerprint TEXT NOT NULL,
   ts INTEGER NOT NULL,
   service TEXT NOT NULL,
@@ -159,6 +201,79 @@ function safeParseErrorEvent(json: string | null | undefined): ErrorEvent | null
   }
 }
 
+function safeParseStringArray(json: string | null | undefined): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+interface RawProjectRow {
+  id: string;
+  owner_id: string;
+  name: string;
+  slug: string;
+  key_prefix: string;
+  key_hash: string;
+  allowed_origins_json: string;
+  created_at_ms: number;
+  last_event_at_ms: number | null;
+  last_server_event_at_ms: number | null;
+  last_browser_event_at_ms: number | null;
+  last_error_at_ms: number | null;
+  last_error_status: number | null;
+  last_error_message: string | null;
+  alert_enabled: number | null;
+  alert_webhook_url: string | null;
+  alert_error_rate_threshold: number | null;
+  alert_p95_threshold_ms: number | null;
+  last_alert_at_ms: number | null;
+}
+
+function mapProjectRow(row: RawProjectRow): ProjectRecord {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    name: row.name,
+    slug: row.slug,
+    keyPrefix: row.key_prefix,
+    keyHash: row.key_hash,
+    allowedOrigins: safeParseStringArray(row.allowed_origins_json),
+    createdAtMs: Number(row.created_at_ms),
+    lastEventAtMs: row.last_event_at_ms !== null ? Number(row.last_event_at_ms) : null,
+    lastServerEventAtMs:
+      row.last_server_event_at_ms !== null ? Number(row.last_server_event_at_ms) : null,
+    lastBrowserEventAtMs:
+      row.last_browser_event_at_ms !== null ? Number(row.last_browser_event_at_ms) : null,
+    lastErrorAtMs:
+      row.last_error_at_ms !== null && row.last_error_at_ms !== undefined
+        ? Number(row.last_error_at_ms)
+        : null,
+    lastErrorStatus:
+      row.last_error_status !== null && row.last_error_status !== undefined
+        ? Number(row.last_error_status)
+        : null,
+    lastErrorMessage: row.last_error_message ?? null,
+    alertEnabled: Boolean(row.alert_enabled),
+    alertWebhookUrl: row.alert_webhook_url ?? null,
+    alertErrorRateThreshold:
+      row.alert_error_rate_threshold !== null && row.alert_error_rate_threshold !== undefined
+        ? Number(row.alert_error_rate_threshold)
+        : 5,
+    alertP95ThresholdMs:
+      row.alert_p95_threshold_ms !== null && row.alert_p95_threshold_ms !== undefined
+        ? Number(row.alert_p95_threshold_ms)
+        : 1000,
+    lastAlertAtMs:
+      row.last_alert_at_ms !== null && row.last_alert_at_ms !== undefined
+        ? Number(row.last_alert_at_ms)
+        : null
+  };
+}
+
 export class SqliteTelemetryStore implements TelemetryStore {
   private readonly db: DatabaseSync;
 
@@ -175,27 +290,75 @@ export class SqliteTelemetryStore implements TelemetryStore {
       PRAGMA busy_timeout = 5000;
     `);
     this.db.exec(SCHEMA_SQL);
+    this.migrateLegacyColumns();
   }
 
-  insertEvents(events: TelemetryEvent[]): number {
+  private ensureColumn(table: string, column: string, definition: string): void {
+    const cols = this.db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === column)) {
+      this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
+
+  /** Idempotent migration so existing local SQLite DBs upgrade without data loss. */
+  private migrateLegacyColumns(): void {
+    this.ensureColumn("events", "project_id", "TEXT");
+    this.ensureColumn("spans", "project_id", "TEXT");
+    this.ensureColumn("error_occurrences", "project_id", "TEXT");
+    this.ensureColumn("projects", "last_error_at_ms", "INTEGER");
+    this.ensureColumn("projects", "last_error_status", "INTEGER");
+    this.ensureColumn("projects", "last_error_message", "TEXT");
+    this.ensureColumn("projects", "alert_enabled", "INTEGER DEFAULT 0");
+    this.ensureColumn("projects", "alert_webhook_url", "TEXT");
+    this.ensureColumn("projects", "alert_error_rate_threshold", "REAL DEFAULT 5");
+    this.ensureColumn("projects", "alert_p95_threshold_ms", "REAL DEFAULT 1000");
+    this.ensureColumn("projects", "last_alert_at_ms", "INTEGER");
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_events_project_ts ON events (project_id, ts);
+      CREATE INDEX IF NOT EXISTS idx_spans_project_ts ON spans (project_id, ts);
+      CREATE INDEX IF NOT EXISTS idx_err_occ_project_ts ON error_occurrences (project_id, ts);
+    `);
+  }
+
+  private buildScopeClause(
+    query: { projectId?: string | undefined; service?: string | undefined },
+    prefix = ""
+  ): { sql: string; params: Array<string> } {
+    const parts: string[] = [];
+    const params: string[] = [];
+    if (query.projectId) {
+      parts.push(`${prefix}project_id = ?`);
+      params.push(query.projectId);
+    }
+    if (query.service) {
+      parts.push(`${prefix}service = ?`);
+      params.push(query.service);
+    }
+    return {
+      sql: parts.length > 0 ? ` AND ${parts.join(" AND ")}` : "",
+      params
+    };
+  }
+
+  insertEvents(events: TelemetryEvent[], projectId: string | null = null): number {
     if (events.length === 0) return 0;
 
     const insertEventStmt = this.db.prepare(`
       INSERT OR IGNORE INTO events (
-        event_id, type, ts, service, env, release,
+        event_id, project_id, type, ts, service, env, release,
         trace_id, span_id, parent_span_id, session_id, visitor_id, user_id,
         route, path, http_method, http_status, duration_ms, status,
         fingerprint, action, metric, value, rating, payload_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const insertSpanStmt = this.db.prepare(`
       INSERT OR IGNORE INTO spans (
-        event_id, trace_id, span_id, parent_span_id, service, name, kind,
+        event_id, project_id, trace_id, span_id, parent_span_id, service, name, kind,
         start_ms, duration_ms, status, http_method, route, http_status,
         db_system, db_collection, db_operation, external_host, error_message,
         fingerprint, ts, visitor_id, session_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const upsertGroupStmt = this.db.prepare(`
@@ -217,9 +380,9 @@ export class SqliteTelemetryStore implements TelemetryStore {
 
     const insertOccStmt = this.db.prepare(`
       INSERT OR IGNORE INTO error_occurrences (
-        event_id, fingerprint, ts, service, source, route,
+        event_id, project_id, fingerprint, ts, service, source, route,
         user_id, session_id, visitor_id, trace_id, handled, event_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const bumpGroupCountStmt = this.db.prepare(`
@@ -227,12 +390,17 @@ export class SqliteTelemetryStore implements TelemetryStore {
     `);
 
     let inserted = 0;
+    let latestTs = 0;
+    let sawServer = false;
+    let sawBrowser = false;
+
     this.db.exec("BEGIN");
     try {
       for (const e of events) {
         const json = JSON.stringify(e);
         const res = insertEventStmt.run(
           e.event_id,
+          projectId,
           e.type,
           e.ts,
           e.service,
@@ -258,6 +426,14 @@ export class SqliteTelemetryStore implements TelemetryStore {
           json
         );
 
+        if (e.ts > latestTs) latestTs = e.ts;
+        if (e.type === "span" || (e.type === "error" && e.source === "server") || (e.type === "custom" && e.name === "tracedock.connected" && e.attributes?.runtime === "node")) {
+          sawServer = true;
+        }
+        if (e.type === "page" || e.type === "vital" || (e.type === "error" && e.source === "browser")) {
+          sawBrowser = true;
+        }
+
         // Idempotency: skip secondary tables if this event_id was already ingested.
         if (Number(res.changes) === 0) continue;
         inserted += 1;
@@ -265,6 +441,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
         if (e.type === "span" && e.trace_id && e.span_id) {
           insertSpanStmt.run(
             e.event_id,
+            projectId,
             e.trace_id,
             e.span_id,
             e.parent_span_id ?? null,
@@ -303,6 +480,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
           );
           const occRes = insertOccStmt.run(
             e.event_id,
+            projectId,
             e.fingerprint,
             e.ts,
             e.service,
@@ -321,14 +499,29 @@ export class SqliteTelemetryStore implements TelemetryStore {
         }
       }
       this.db.exec("COMMIT");
-      return inserted;
     } catch (err) {
       this.db.exec("ROLLBACK");
       throw err;
     }
+
+    if (projectId && (inserted > 0 || sawServer || sawBrowser)) {
+      this.recordProjectHeartbeat(projectId, {
+        tsMs: latestTs || Date.now(),
+        hasServer: sawServer,
+        hasBrowser: sawBrowser
+      });
+    }
+
+    return inserted;
   }
 
-  getServices(): string[] {
+  getServices(projectId?: string): string[] {
+    if (projectId) {
+      const rows = this.db
+        .prepare("SELECT DISTINCT service FROM events WHERE project_id = ? ORDER BY service ASC")
+        .all(projectId) as Array<{ service: string }>;
+      return rows.map((r) => r.service);
+    }
     const rows = this.db
       .prepare("SELECT DISTINCT service FROM events ORDER BY service ASC")
       .all() as Array<{ service: string }>;
@@ -336,15 +529,13 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getOverview(query: TimeRangeQuery): OverviewMetrics {
-    const serviceClause = query.service ? " AND service = ?" : "";
-    const params = query.service
-      ? [query.fromMs, query.toMs, query.service]
-      : [query.fromMs, query.toMs];
+    const scope = this.buildScopeClause(query);
+    const params = [query.fromMs, query.toMs, ...scope.params];
 
     const httpRows = this.db
       .prepare(
         `SELECT duration_ms, status, http_status FROM spans
-         WHERE kind = 'http' AND ts >= ? AND ts <= ?${serviceClause}`
+         WHERE kind = 'http' AND ts >= ? AND ts <= ?${scope.sql}`
       )
       .all(...params) as Array<{
       duration_ms: number;
@@ -364,7 +555,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
            COUNT(DISTINCT session_id) AS sessions,
            COUNT(DISTINCT visitor_id) AS visitors
          FROM events
-         WHERE ts >= ? AND ts <= ?${serviceClause}`
+         WHERE ts >= ? AND ts <= ?${scope.sql}`
       )
       .get(...params) as { sessions: number; visitors: number } | undefined;
 
@@ -389,16 +580,14 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getRouteMetrics(query: TimeRangeQuery): RouteMetric[] {
-    const serviceClause = query.service ? " AND service = ?" : "";
-    const params = query.service
-      ? [query.fromMs, query.toMs, query.service]
-      : [query.fromMs, query.toMs];
+    const scope = this.buildScopeClause(query);
+    const params = [query.fromMs, query.toMs, ...scope.params];
 
     const httpRows = this.db
       .prepare(
         `SELECT trace_id, http_method, route, name, duration_ms, status, http_status
          FROM spans
-         WHERE kind = 'http' AND ts >= ? AND ts <= ?${serviceClause}`
+         WHERE kind = 'http' AND ts >= ? AND ts <= ?${scope.sql}`
       )
       .all(...params) as Array<{
       trace_id: string;
@@ -410,12 +599,11 @@ export class SqliteTelemetryStore implements TelemetryStore {
       http_status: number | null;
     }>;
 
-    // Fetch non-HTTP child spans once so we can attribute the top slow contributor per route.
     const childRows = this.db
       .prepare(
         `SELECT trace_id, name, kind, duration_ms
          FROM spans
-         WHERE kind != 'http' AND ts >= ? AND ts <= ?${serviceClause}`
+         WHERE kind != 'http' AND ts >= ? AND ts <= ?${scope.sql}`
       )
       .all(...params) as Array<{
       trace_id: string;
@@ -424,7 +612,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
       duration_ms: number;
     }>;
 
-    const childrenByTrace = new Map<string, Array<{ name: string; kind: SpanKind; duration_ms: number }>>();
+    const childrenByTrace = new Map<
+      string,
+      Array<{ name: string; kind: SpanKind; duration_ms: number }>
+    >();
     for (const child of childRows) {
       const list = childrenByTrace.get(child.trace_id);
       if (list) list.push(child);
@@ -498,7 +689,8 @@ export class SqliteTelemetryStore implements TelemetryStore {
             name,
             kind: stat.kind,
             avgDurationMs: round2(stat.totalMs / stat.count),
-            sharePercent: totalRouteMs > 0 ? round2(Math.min(100, (stat.totalMs / totalRouteMs) * 100)) : 0
+            sharePercent:
+              totalRouteMs > 0 ? round2(Math.min(100, (stat.totalMs / totalRouteMs) * 100)) : 0
           };
         }
       }
@@ -522,13 +714,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getRecentTraces(query: RecentTracesQuery): RecentTraceSummary[] {
+    const scope = this.buildScopeClause(query);
     const clauses: string[] = ["ts >= ?", "ts <= ?"];
-    const params: Array<string | number> = [query.fromMs, query.toMs];
+    const params: Array<string | number> = [query.fromMs, query.toMs, ...scope.params];
 
-    if (query.service) {
-      clauses.push("service = ?");
-      params.push(query.service);
-    }
     if (query.route) {
       clauses.push("route = ?");
       params.push(query.route);
@@ -548,7 +737,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
            COUNT(*) AS span_count,
            MIN(start_ms) AS started_at_ms
          FROM spans
-         WHERE ${clauses.join(" AND ")}
+         WHERE ${clauses.join(" AND ")}${scope.sql}
          GROUP BY trace_id
          ${query.onlyErrors ? "HAVING has_error = 1" : ""}
          ORDER BY started_at_ms DESC
@@ -579,20 +768,24 @@ export class SqliteTelemetryStore implements TelemetryStore {
     }));
   }
 
-  getTrace(traceId: string): TraceWaterfall | null {
+  getTrace(traceId: string, projectId?: string): TraceWaterfall | null {
+    const scopeSql = projectId ? " AND project_id = ?" : "";
+    const params = projectId ? [traceId, projectId] : [traceId];
+
     const rows = this.db
       .prepare(
         `SELECT
-           event_id, trace_id, span_id, parent_span_id, service, name, kind,
+           event_id, project_id, trace_id, span_id, parent_span_id, service, name, kind,
            start_ms, duration_ms, status, http_method, route, http_status,
            db_system, db_collection, db_operation, external_host,
            error_message, fingerprint
          FROM spans
-         WHERE trace_id = ?
+         WHERE trace_id = ?${scopeSql}
          ORDER BY start_ms ASC, duration_ms DESC`
       )
-      .all(traceId) as Array<{
+      .all(...params) as Array<{
       event_id: string;
+      project_id: string | null;
       trace_id: string;
       span_id: string;
       parent_span_id: string | null;
@@ -643,6 +836,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return {
       traceId,
       service: rows[0]!.service,
+      projectId: rows[0]!.project_id,
       startedAtMs: firstStart,
       totalDurationMs: round2(Math.max(0, lastEnd - firstStart)),
       status: hasError ? "error" : "ok",
@@ -651,13 +845,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getErrorGroups(query: ErrorGroupsQuery): ErrorGroupSummary[] {
+    const scope = this.buildScopeClause(query, "o.");
     const clauses: string[] = ["o.ts >= ?", "o.ts <= ?"];
-    const params: Array<string | number> = [query.fromMs, query.toMs];
+    const params: Array<string | number> = [query.fromMs, query.toMs, ...scope.params];
 
-    if (query.service) {
-      clauses.push("o.service = ?");
-      params.push(query.service);
-    }
     if (query.source) {
       clauses.push("o.source = ?");
       params.push(query.source);
@@ -675,13 +866,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
            COUNT(DISTINCT COALESCE(o.user_id, o.visitor_id)) AS affected_users,
            COUNT(DISTINCT o.session_id) AS affected_sessions,
            MIN(o.ts) AS first_seen_ms,
-           MAX(o.ts) AS last_seen_ms,
-           g.sample_route,
-           g.sample_trace_id,
-           g.sample_event_json
+           MAX(o.ts) AS last_seen_ms
          FROM error_occurrences o
          JOIN error_groups g ON g.fingerprint = o.fingerprint
-         WHERE ${clauses.join(" AND ")}
+         WHERE ${clauses.join(" AND ")}${scope.sql}
          GROUP BY g.fingerprint
          ORDER BY count DESC, last_seen_ms DESC
          LIMIT ?`
@@ -696,31 +884,47 @@ export class SqliteTelemetryStore implements TelemetryStore {
       affected_sessions: number;
       first_seen_ms: number;
       last_seen_ms: number;
-      sample_route: string | null;
-      sample_trace_id: string | null;
-      sample_event_json: string;
     }>;
 
-    return rows.map((r) => ({
-      fingerprint: r.fingerprint,
-      errorName: r.error_name,
-      message: r.message,
-      source: r.source,
-      count: Number(r.count),
-      affectedUsers: Number(r.affected_users),
-      affectedSessions: Number(r.affected_sessions),
-      firstSeenMs: Number(r.first_seen_ms),
-      lastSeenMs: Number(r.last_seen_ms),
-      sampleRoute: r.sample_route,
-      sampleTraceId: r.sample_trace_id,
-      sampleEvent: safeParseErrorEvent(r.sample_event_json)
-    }));
+    // Fetch latest sample occurrence scoped strictly to the same project/service
+    // so two projects with the same error fingerprint never leak payloads.
+    const latestSampleStmt = this.db.prepare(
+      `SELECT route, trace_id, event_json
+       FROM error_occurrences o
+       WHERE o.fingerprint = ? AND o.ts >= ? AND o.ts <= ?${scope.sql}
+       ORDER BY o.ts DESC
+       LIMIT 1`
+    );
+
+    return rows.map((r) => {
+      const sample = latestSampleStmt.get(
+        r.fingerprint,
+        query.fromMs,
+        query.toMs,
+        ...scope.params
+      ) as { route: string | null; trace_id: string | null; event_json: string } | undefined;
+
+      return {
+        fingerprint: r.fingerprint,
+        errorName: r.error_name,
+        message: r.message,
+        source: r.source,
+        count: Number(r.count),
+        affectedUsers: Number(r.affected_users),
+        affectedSessions: Number(r.affected_sessions),
+        firstSeenMs: Number(r.first_seen_ms),
+        lastSeenMs: Number(r.last_seen_ms),
+        sampleRoute: sample?.route ?? null,
+        sampleTraceId: sample?.trace_id ?? null,
+        sampleEvent: safeParseErrorEvent(sample?.event_json)
+      };
+    });
   }
 
   getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): ErrorGroupDetail | null {
     const groupRow = this.db
       .prepare(
-        `SELECT fingerprint, error_name, message, source, sample_route, sample_trace_id, sample_event_json
+        `SELECT fingerprint, error_name, message, source
          FROM error_groups WHERE fingerprint = ?`
       )
       .get(fingerprint) as
@@ -729,33 +933,32 @@ export class SqliteTelemetryStore implements TelemetryStore {
           error_name: string;
           message: string;
           source: ErrorSource;
-          sample_route: string | null;
-          sample_trace_id: string | null;
-          sample_event_json: string;
         }
       | undefined;
 
     if (!groupRow) return null;
 
-    const serviceClause = query.service ? " AND service = ?" : "";
-    const params = query.service
-      ? [fingerprint, query.fromMs, query.toMs, query.service]
-      : [fingerprint, query.fromMs, query.toMs];
+    const scope = this.buildScopeClause(query);
+    const params = [fingerprint, query.fromMs, query.toMs, ...scope.params];
 
     const occRows = this.db
       .prepare(
-        `SELECT ts, user_id, visitor_id, session_id, event_json
+        `SELECT ts, route, trace_id, user_id, visitor_id, session_id, event_json
          FROM error_occurrences
-         WHERE fingerprint = ? AND ts >= ? AND ts <= ?${serviceClause}
+         WHERE fingerprint = ? AND ts >= ? AND ts <= ?${scope.sql}
          ORDER BY ts DESC`
       )
       .all(...params) as Array<{
       ts: number;
+      route: string | null;
+      trace_id: string | null;
       user_id: string | null;
       visitor_id: string | null;
       session_id: string | null;
       event_json: string;
     }>;
+
+    if (query.projectId && occRows.length === 0) return null;
 
     const users = new Set<string>();
     const sessions = new Set<string>();
@@ -778,6 +981,8 @@ export class SqliteTelemetryStore implements TelemetryStore {
       .map((r) => safeParseErrorEvent(r.event_json))
       .filter((e): e is ErrorEvent => e !== null);
 
+    const latest = occRows[0];
+
     return {
       fingerprint: groupRow.fingerprint,
       errorName: groupRow.error_name,
@@ -787,26 +992,24 @@ export class SqliteTelemetryStore implements TelemetryStore {
       affectedUsers: users.size,
       affectedSessions: sessions.size,
       firstSeenMs: occRows.length > 0 ? occRows[occRows.length - 1]!.ts : 0,
-      lastSeenMs: occRows.length > 0 ? occRows[0]!.ts : 0,
-      sampleRoute: groupRow.sample_route,
-      sampleTraceId: groupRow.sample_trace_id,
-      sampleEvent: safeParseErrorEvent(groupRow.sample_event_json),
+      lastSeenMs: latest?.ts ?? 0,
+      sampleRoute: latest?.route ?? null,
+      sampleTraceId: latest?.trace_id ?? null,
+      sampleEvent: safeParseErrorEvent(latest?.event_json),
       trend,
       recentEvents
     };
   }
 
   getPageMetrics(query: TimeRangeQuery): PageMetric[] {
-    const serviceClause = query.service ? " AND service = ?" : "";
-    const params = query.service
-      ? [query.fromMs, query.toMs, query.service]
-      : [query.fromMs, query.toMs];
+    const scope = this.buildScopeClause(query);
+    const params = [query.fromMs, query.toMs, ...scope.params];
 
     const pageRows = this.db
       .prepare(
         `SELECT path, action, duration_ms, session_id
          FROM events
-         WHERE type = 'page' AND ts >= ? AND ts <= ?${serviceClause}`
+         WHERE type = 'page' AND ts >= ? AND ts <= ?${scope.sql}`
       )
       .all(...params) as Array<{
       path: string;
@@ -819,7 +1022,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
       .prepare(
         `SELECT path, metric, value
          FROM events
-         WHERE type = 'vital' AND ts >= ? AND ts <= ?${serviceClause}`
+         WHERE type = 'vital' AND ts >= ? AND ts <= ?${scope.sql}`
       )
       .all(...params) as Array<{
       path: string;
@@ -827,7 +1030,6 @@ export class SqliteTelemetryStore implements TelemetryStore {
       value: number | null;
     }>;
 
-    // Count distinct page views per session so bounce rate tracks single-page sessions accurately.
     const viewsPerSession = new Map<string, number>();
     for (const r of pageRows) {
       if (r.action === "view" && r.session_id) {
@@ -918,20 +1120,21 @@ export class SqliteTelemetryStore implements TelemetryStore {
     return out.sort((a, b) => b.views - a.views);
   }
 
-  private loadVisitorDayActivity(service?: string): {
+  private loadVisitorDayActivity(query: {
+    projectId?: string | undefined;
+    service?: string | undefined;
+  }): {
     firstDayByVisitor: Map<string, number>;
     activeDaysByVisitor: Map<string, Set<number>>;
   } {
-    const clause = service ? " AND service = ?" : "";
-    const params = service ? [service] : [];
-
+    const scope = this.buildScopeClause(query);
     const rows = this.db
       .prepare(
         `SELECT DISTINCT visitor_id, CAST(ts / ${MS_PER_DAY} AS INTEGER) AS day_idx
          FROM events
-         WHERE visitor_id IS NOT NULL${clause}`
+         WHERE visitor_id IS NOT NULL${scope.sql}`
       )
-      .all(...params) as Array<{ visitor_id: string; day_idx: number }>;
+      .all(...scope.params) as Array<{ visitor_id: string; day_idx: number }>;
 
     const firstDayByVisitor = new Map<string, number>();
     const activeDaysByVisitor = new Map<string, Set<number>>();
@@ -951,7 +1154,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): RetentionCohort[] {
-    const { firstDayByVisitor, activeDaysByVisitor } = this.loadVisitorDayActivity(query.service);
+    const { firstDayByVisitor, activeDaysByVisitor } = this.loadVisitorDayActivity(query);
     return computeRetentionCohorts({
       firstDayByVisitor,
       activeDaysByVisitor,
@@ -962,12 +1165,10 @@ export class SqliteTelemetryStore implements TelemetryStore {
   }
 
   getImpactCorrelation(query: TimeRangeQuery): ImpactCorrelationBucket[] {
-    const serviceClause = query.service ? " AND service = ?" : "";
-    const params = query.service
-      ? [query.fromMs, query.toMs, query.service]
-      : [query.fromMs, query.toMs];
+    const scope = this.buildScopeClause(query);
+    const params = [query.fromMs, query.toMs, ...scope.params];
 
-    const { activeDaysByVisitor } = this.loadVisitorDayActivity(query.service);
+    const { activeDaysByVisitor } = this.loadVisitorDayActivity(query);
 
     const rows = this.db
       .prepare(
@@ -977,7 +1178,7 @@ export class SqliteTelemetryStore implements TelemetryStore {
            MAX(CASE WHEN type = 'span' THEN duration_ms END) AS max_latency_ms,
            SUM(CASE WHEN type = 'error' OR (type = 'span' AND (status = 'error' OR http_status >= 500)) THEN 1 ELSE 0 END) AS error_count
          FROM events
-         WHERE visitor_id IS NOT NULL AND ts >= ? AND ts <= ?${serviceClause}
+         WHERE visitor_id IS NOT NULL AND ts >= ? AND ts <= ?${scope.sql}
          GROUP BY visitor_id, day_idx`
       )
       .all(...params) as Array<{
@@ -1019,6 +1220,452 @@ export class SqliteTelemetryStore implements TelemetryStore {
         deletedErrorOccurrences: Number(delOcc.changes),
         deletedErrorGroups: Number(delGroups.changes)
       };
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Users & Sessions
+  // ---------------------------------------------------------------------------
+
+  createUser(input: { email: string; name: string; passwordHash: string }): UserRecord {
+    const id = `usr_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const name = input.name.trim();
+    const createdAtMs = Date.now();
+    this.db
+      .prepare(
+        `INSERT INTO users (id, email, name, password_hash, created_at_ms)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      .run(id, normalizedEmail, name, input.passwordHash, createdAtMs);
+    return { id, email: normalizedEmail, name, createdAtMs };
+  }
+
+  findUserByEmail(email: string): UserWithPassword | null {
+    const row = this.db
+      .prepare(
+        `SELECT id, email, name, password_hash, created_at_ms
+         FROM users WHERE email = ?`
+      )
+      .get(email.trim().toLowerCase()) as
+      | {
+          id: string;
+          email: string;
+          name: string;
+          password_hash: string;
+          created_at_ms: number;
+        }
+      | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      passwordHash: row.password_hash,
+      createdAtMs: Number(row.created_at_ms)
+    };
+  }
+
+  findUserById(userId: string): UserRecord | null {
+    const row = this.db
+      .prepare(`SELECT id, email, name, created_at_ms FROM users WHERE id = ?`)
+      .get(userId) as
+      | { id: string; email: string; name: string; created_at_ms: number }
+      | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      createdAtMs: Number(row.created_at_ms)
+    };
+  }
+
+  createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): void {
+    this.db
+      .prepare(
+        `INSERT INTO auth_sessions (token_hash, user_id, created_at_ms, expires_at_ms)
+         VALUES (?, ?, ?, ?)`
+      )
+      .run(input.tokenHash, input.userId, Date.now(), input.expiresAtMs);
+  }
+
+  findUserBySessionTokenHash(tokenHash: string, nowMs = Date.now()): UserRecord | null {
+    const row = this.db
+      .prepare(
+        `SELECT u.id, u.email, u.name, u.created_at_ms, s.expires_at_ms
+         FROM auth_sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ?`
+      )
+      .get(tokenHash) as
+      | {
+          id: string;
+          email: string;
+          name: string;
+          created_at_ms: number;
+          expires_at_ms: number;
+        }
+      | undefined;
+    if (!row) return null;
+    if (Number(row.expires_at_ms) <= nowMs) {
+      this.deleteAuthSession(tokenHash);
+      return null;
+    }
+    return {
+      id: row.id,
+      email: row.email,
+      name: row.name,
+      createdAtMs: Number(row.created_at_ms)
+    };
+  }
+
+  deleteAuthSession(tokenHash: string): void {
+    this.db.prepare("DELETE FROM auth_sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  pruneExpiredSessions(nowMs = Date.now()): number {
+    const res = this.db
+      .prepare("DELETE FROM auth_sessions WHERE expires_at_ms <= ?")
+      .run(nowMs);
+    return Number(res.changes);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Projects & Per-Project Keys
+  // ---------------------------------------------------------------------------
+
+  createProject(input: {
+    ownerId: string;
+    name: string;
+    slug: string;
+    keyHash: string;
+    keyPrefix: string;
+    allowedOrigins: string[];
+  }): ProjectRecord {
+    const id = `prj_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    const createdAtMs = Date.now();
+    const originsJson = JSON.stringify(input.allowedOrigins);
+    this.db
+      .prepare(
+        `INSERT INTO projects (
+          id, owner_id, name, slug, key_prefix, key_hash,
+          allowed_origins_json, created_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        id,
+        input.ownerId,
+        input.name.trim(),
+        input.slug,
+        input.keyPrefix,
+        input.keyHash,
+        originsJson,
+        createdAtMs
+      );
+    return {
+      id,
+      ownerId: input.ownerId,
+      name: input.name.trim(),
+      slug: input.slug,
+      keyPrefix: input.keyPrefix,
+      keyHash: input.keyHash,
+      allowedOrigins: input.allowedOrigins,
+      createdAtMs,
+      lastEventAtMs: null,
+      lastServerEventAtMs: null,
+      lastBrowserEventAtMs: null,
+      lastErrorAtMs: null,
+      lastErrorStatus: null,
+      lastErrorMessage: null,
+      alertEnabled: false,
+      alertWebhookUrl: null,
+      alertErrorRateThreshold: 5,
+      alertP95ThresholdMs: 1000,
+      lastAlertAtMs: null
+    };
+  }
+
+  listProjectsByOwner(ownerId: string): ProjectRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM projects
+         WHERE owner_id = ?
+         ORDER BY COALESCE(last_event_at_ms, created_at_ms) DESC`
+      )
+      .all(ownerId) as unknown as RawProjectRow[];
+    return rows.map(mapProjectRow);
+  }
+
+  findProjectById(projectId: string): ProjectRecord | null {
+    const row = this.db
+      .prepare("SELECT * FROM projects WHERE id = ?")
+      .get(projectId) as RawProjectRow | undefined;
+    return row ? mapProjectRow(row) : null;
+  }
+
+  findProjectByIdForOwner(projectId: string, ownerId: string): ProjectRecord | null {
+    const row = this.db
+      .prepare("SELECT * FROM projects WHERE id = ? AND owner_id = ?")
+      .get(projectId, ownerId) as RawProjectRow | undefined;
+    return row ? mapProjectRow(row) : null;
+  }
+
+  findProjectByKeyHash(keyHash: string): ProjectRecord | null {
+    const row = this.db
+      .prepare("SELECT * FROM projects WHERE key_hash = ?")
+      .get(keyHash) as RawProjectRow | undefined;
+    return row ? mapProjectRow(row) : null;
+  }
+
+  updateProject(
+    projectId: string,
+    ownerId: string,
+    updates: {
+      name?: string;
+      allowedOrigins?: string[];
+      alertEnabled?: boolean;
+      alertWebhookUrl?: string | null;
+      alertErrorRateThreshold?: number;
+      alertP95ThresholdMs?: number;
+    }
+  ): ProjectRecord | null {
+    const existing = this.findProjectByIdForOwner(projectId, ownerId);
+    if (!existing) return null;
+    const nextName = updates.name?.trim() || existing.name;
+    const nextOrigins = updates.allowedOrigins ?? existing.allowedOrigins;
+    const nextAlertEnabled =
+      updates.alertEnabled !== undefined ? (updates.alertEnabled ? 1 : 0) : existing.alertEnabled ? 1 : 0;
+    const nextWebhook =
+      updates.alertWebhookUrl !== undefined ? updates.alertWebhookUrl : existing.alertWebhookUrl;
+    const nextErrThreshold =
+      updates.alertErrorRateThreshold !== undefined
+        ? Math.max(0.1, Math.min(100, updates.alertErrorRateThreshold))
+        : existing.alertErrorRateThreshold;
+    const nextP95Threshold =
+      updates.alertP95ThresholdMs !== undefined
+        ? Math.max(50, Math.min(60_000, updates.alertP95ThresholdMs))
+        : existing.alertP95ThresholdMs;
+
+    this.db
+      .prepare(
+        `UPDATE projects SET
+           name = ?,
+           allowed_origins_json = ?,
+           alert_enabled = ?,
+           alert_webhook_url = ?,
+           alert_error_rate_threshold = ?,
+           alert_p95_threshold_ms = ?
+         WHERE id = ? AND owner_id = ?`
+      )
+      .run(
+        nextName,
+        JSON.stringify(nextOrigins),
+        nextAlertEnabled,
+        nextWebhook,
+        nextErrThreshold,
+        nextP95Threshold,
+        projectId,
+        ownerId
+      );
+    return this.findProjectByIdForOwner(projectId, ownerId);
+  }
+
+  markProjectAlertSent(projectId: string, tsMs = Date.now()): void {
+    this.db
+      .prepare("UPDATE projects SET last_alert_at_ms = ? WHERE id = ?")
+      .run(tsMs, projectId);
+  }
+
+  rotateProjectKey(
+    projectId: string,
+    ownerId: string,
+    keyHash: string,
+    keyPrefix: string
+  ): ProjectRecord | null {
+    const res = this.db
+      .prepare("UPDATE projects SET key_hash = ?, key_prefix = ? WHERE id = ? AND owner_id = ?")
+      .run(keyHash, keyPrefix, projectId, ownerId);
+    if (Number(res.changes) === 0) return null;
+    return this.findProjectByIdForOwner(projectId, ownerId);
+  }
+
+  deleteProject(projectId: string, ownerId: string): boolean {
+    const existing = this.findProjectByIdForOwner(projectId, ownerId);
+    if (!existing) return false;
+
+    this.db.exec("BEGIN");
+    try {
+      this.db.prepare("DELETE FROM error_occurrences WHERE project_id = ?").run(projectId);
+      this.db.prepare("DELETE FROM spans WHERE project_id = ?").run(projectId);
+      this.db.prepare("DELETE FROM events WHERE project_id = ?").run(projectId);
+      this.db
+        .prepare(
+          `DELETE FROM error_groups
+           WHERE fingerprint NOT IN (SELECT DISTINCT fingerprint FROM error_occurrences)`
+        )
+        .run();
+      this.db
+        .prepare("DELETE FROM projects WHERE id = ? AND owner_id = ?")
+        .run(projectId, ownerId);
+      this.db.exec("COMMIT");
+      return true;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  recordProjectHeartbeat(
+    projectId: string,
+    input: { tsMs: number; hasServer: boolean; hasBrowser: boolean }
+  ): void {
+    this.db
+      .prepare(
+        `UPDATE projects SET
+           last_event_at_ms = MAX(COALESCE(last_event_at_ms, 0), ?),
+           last_server_event_at_ms = CASE
+             WHEN ? = 1 THEN MAX(COALESCE(last_server_event_at_ms, 0), ?)
+             ELSE last_server_event_at_ms
+           END,
+           last_browser_event_at_ms = CASE
+             WHEN ? = 1 THEN MAX(COALESCE(last_browser_event_at_ms, 0), ?)
+             ELSE last_browser_event_at_ms
+           END
+         WHERE id = ?`
+      )
+      .run(
+        input.tsMs,
+        input.hasServer ? 1 : 0,
+        input.tsMs,
+        input.hasBrowser ? 1 : 0,
+        input.tsMs,
+        projectId
+      );
+  }
+
+  recordProjectError(
+    projectId: string,
+    input: { status: number; message: string; tsMs?: number }
+  ): void {
+    const ts = input.tsMs ?? Date.now();
+    this.db
+      .prepare(
+        `UPDATE projects SET
+           last_error_at_ms = ?,
+           last_error_status = ?,
+           last_error_message = ?
+         WHERE id = ?`
+      )
+      .run(ts, input.status, input.message.slice(0, 240), projectId);
+  }
+
+  getProjectConnectionStatus(projectId: string, nowMs = Date.now()): ProjectConnectionStatus {
+    const project = this.findProjectById(projectId);
+    if (!project) {
+      return {
+        state: "waiting",
+        lastEventAtMs: null,
+        lastServerEventAtMs: null,
+        lastBrowserEventAtMs: null,
+        serverConnected: false,
+        browserConnected: false,
+        totalEvents: 0,
+        lastError: null
+      };
+    }
+
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS count FROM events WHERE project_id = ?")
+      .get(projectId) as { count: number } | undefined;
+
+    const totalEvents = Number(row?.count ?? 0);
+    const last = project.lastEventAtMs;
+    let state: ProjectConnectionState = "waiting";
+    if (last !== null) {
+      state = nowMs - last <= CONNECTED_WINDOW_MS ? "connected" : "idle";
+    }
+
+    const showLastError =
+      project.lastErrorAtMs !== null &&
+      project.lastErrorStatus !== null &&
+      project.lastErrorMessage !== null &&
+      (last === null || project.lastErrorAtMs >= last - 2_000) &&
+      nowMs - project.lastErrorAtMs <= 30 * 60 * 1000;
+
+    return {
+      state,
+      lastEventAtMs: project.lastEventAtMs,
+      lastServerEventAtMs: project.lastServerEventAtMs,
+      lastBrowserEventAtMs: project.lastBrowserEventAtMs,
+      serverConnected: project.lastServerEventAtMs !== null,
+      browserConnected: project.lastBrowserEventAtMs !== null,
+      totalEvents,
+      lastError: showLastError
+        ? {
+            status: project.lastErrorStatus!,
+            message: project.lastErrorMessage!,
+            atMs: project.lastErrorAtMs!
+          }
+        : null
+    };
+  }
+
+  getLegacyEventCount(): number {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS count FROM events WHERE project_id IS NULL")
+      .get() as { count: number } | undefined;
+    return Number(row?.count ?? 0);
+  }
+
+  assignLegacyEventsToProject(projectId: string, services?: string[]): number {
+    const filter = services && services.length > 0;
+    const placeholders = filter ? services.map(() => "?").join(", ") : "";
+    const whereClause = filter
+      ? `project_id IS NULL AND service IN (${placeholders})`
+      : "project_id IS NULL";
+    const params = filter ? [projectId, ...services] : [projectId];
+
+    this.db.exec("BEGIN");
+    try {
+      const evRes = this.db
+        .prepare(`UPDATE events SET project_id = ? WHERE ${whereClause}`)
+        .run(...params);
+      this.db
+        .prepare(`UPDATE spans SET project_id = ? WHERE ${whereClause}`)
+        .run(...params);
+      this.db
+        .prepare(`UPDATE error_occurrences SET project_id = ? WHERE ${whereClause}`)
+        .run(...params);
+
+      const stats = this.db
+        .prepare(
+          `SELECT
+             MAX(ts) AS max_ts,
+             MAX(CASE WHEN type = 'span' OR (type = 'error' AND source_hint = 'server') THEN ts END) AS max_srv,
+             MAX(CASE WHEN type IN ('page', 'vital') THEN ts END) AS max_web
+           FROM (
+             SELECT ts, type, json_extract(payload_json, '$.source') AS source_hint
+             FROM events WHERE project_id = ?
+           )`
+        )
+        .get(projectId) as
+        | { max_ts: number | null; max_srv: number | null; max_web: number | null }
+        | undefined;
+
+      if (stats?.max_ts) {
+        this.recordProjectHeartbeat(projectId, {
+          tsMs: Number(stats.max_ts),
+          hasServer: stats.max_srv !== null,
+          hasBrowser: stats.max_web !== null
+        });
+      }
+
+      this.db.exec("COMMIT");
+      return Number(evRes.changes);
     } catch (err) {
       this.db.exec("ROLLBACK");
       throw err;

@@ -27,9 +27,11 @@ import { getActiveTrace } from "./context.js";
 export const TRACEDOCK_NODE_VERSION = "0.1.0";
 
 export interface NodeTelemetryOptions {
-  service: string;
+  service?: string | undefined;
   endpoint?: string | undefined;
   apiKey?: string | undefined;
+  /** Short alias for `apiKey` (accepts a per-project `td_prj_...` key). */
+  key?: string | undefined;
   env?: string | undefined;
   release?: string | undefined;
   enabled?: boolean | undefined;
@@ -43,6 +45,16 @@ export interface NodeTelemetryOptions {
   onError?: ((error: unknown) => void) | undefined;
 }
 
+export const DEFAULT_TRACEDOCK_ENDPOINT = "http://localhost:3001/api/v1/ingest";
+
+function resolveDefaultService(service?: string): string {
+  if (service && service.trim()) return service.trim();
+  if (typeof process !== "undefined") {
+    return process.env.TRACEDOCK_SERVICE || process.env.npm_package_name || "node-app";
+  }
+  return "node-app";
+}
+
 export class NodeTelemetryClient {
   readonly service: string;
   readonly env: string | undefined;
@@ -54,13 +66,16 @@ export class NodeTelemetryClient {
   private readonly transport: HttpTransport | null;
 
   constructor(options: NodeTelemetryOptions) {
-    this.service = options.service;
+    this.service = resolveDefaultService(options.service);
     this.env = options.env ?? process.env.NODE_ENV;
     this.release = options.release;
     this.sampling = options.sampling ?? {};
     this.redaction = options.redaction ?? {};
 
-    const hasSink = Boolean(options.sender || options.endpoint);
+    const resolvedKey = options.key ?? options.apiKey;
+    const resolvedEndpoint =
+      options.endpoint ?? (resolvedKey ? DEFAULT_TRACEDOCK_ENDPOINT : undefined);
+    const hasSink = Boolean(options.sender || resolvedEndpoint);
     this.enabled = (options.enabled ?? hasSink) && hasSink;
 
     if (!this.enabled) {
@@ -74,8 +89,8 @@ export class NodeTelemetryClient {
       this.batcher = new EventBatcher(options.sender, options.batcher);
     } else {
       const transport = new HttpTransport({
-        endpoint: options.endpoint!,
-        ...(options.apiKey ? { apiKey: options.apiKey } : {}),
+        endpoint: resolvedEndpoint!,
+        ...(resolvedKey ? { apiKey: resolvedKey } : {}),
         sdk: `@tracedock/node@${TRACEDOCK_NODE_VERSION}`,
         ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
         ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
@@ -246,4 +261,29 @@ export function installShutdownHooks(): void {
   };
   process.once("SIGTERM", drain);
   process.once("SIGINT", drain);
+}
+
+/**
+ * 2-line setup helper for Node/Express servers. Initializes telemetry with
+ * sensible defaults, installs shutdown hooks, and emits a lightweight
+ * `tracedock.connected` heartbeat so the dashboard verifies connection right away.
+ */
+export function connectTraceDock(
+  options: NodeTelemetryOptions & { sendPing?: boolean | undefined }
+): NodeTelemetryClient {
+  const client = initNodeTelemetry(options);
+  installShutdownHooks();
+  if (options.sendPing !== false) {
+    client.record({
+      v: TRACEDOCK_PROTOCOL_VERSION,
+      event_id: generateEventId(),
+      type: "custom",
+      name: "tracedock.connected",
+      ts: Date.now(),
+      service: client.service,
+      attributes: { runtime: "node" }
+    });
+    void client.flush();
+  }
+  return client;
 }

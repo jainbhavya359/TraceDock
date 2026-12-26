@@ -41,7 +41,7 @@ export function HealthGaugeCard({
       : score >= 80
         ? "#f0b0a1"
         : score >= 55
-          ? "#f5ec2b"
+          ? "#5b9cf6"
           : "#ff7a6b";
 
   return (

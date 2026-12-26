@@ -1,159 +1,146 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  /* Tactile Health Instrument — Pebble × Obsidian × Acid Yellow × Periwinkle × Blush */
-  --td-canvas: #ecebe4;
-  --td-surface: #faf9f5;
-  --td-surface-soft: #f2f1eb;
-  --td-obsidian: #141210;
-  --td-obsidian-2: #1f1b18;
-  --td-yellow: #f5ec2b;
-  --td-periwinkle: #dcdef5;
-  --td-periwinkle-deep: #43499e;
-  --td-blush: #f0b0a1;
-  --td-blush-soft: #f8dfd9;
-  --td-sage: #1c7c5e;
-  --td-sage-soft: #d9efe7;
-  --td-amber: #a86408;
-  --td-amber-soft: #f8ebd3;
-  --td-crimson: #b42318;
-  --td-crimson-soft: #fae1df;
-  --td-ink: #141210;
-  --td-body: #4b4842;
-  --td-muted: #8a867e;
-  --td-hairline: rgba(20, 18, 16, 0.065);
+  /* Calm Developer Observability — Zinc Obsidian × Steel Blue × Tinted Semantics */
+  --td-bg: #09090b;
+  --td-topbar: #0c0c0f;
+  --td-card: #101014;
+  --td-card-hover: #16161c;
+  --td-inset: #15151b;
+  --td-border: #222229;
+  --td-border-strong: #32323c;
+
+  --td-text: #fafafa;
+  --td-text-secondary: #a1a1aa;
+  --td-text-muted: #686873;
+
+  --td-accent: #5b9cf6;
+  --td-good: #34d399;
+  --td-warn: #fbbf24;
+  --td-bad: #f87171;
 }
 
 html,
 body {
-  background-color: var(--td-canvas);
-  color: var(--td-ink);
+  background-color: var(--td-bg);
+  color: var(--td-text);
   font-family: var(--font-sans);
   overflow-x: hidden;
-}
-
-.font-display {
-  font-family: var(--font-display);
+  color-scheme: dark;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft tactile white card */
+/* Primary matte card */
 .td-card {
-  background: var(--td-surface);
-  border-radius: 26px;
-  border: 1px solid var(--td-hairline);
-  box-shadow: 0 1px 2px rgba(20, 18, 16, 0.03);
+  background: var(--td-card);
+  border: 1px solid var(--td-border);
+  border-radius: 14px;
 }
 
-/* Soft secondary surface card (nested rows / callouts) */
-.td-row {
-  background: var(--td-surface-soft);
-  border-radius: 20px;
-  transition: background-color 160ms ease, transform 160ms ease;
+.td-card-interactive {
+  background: var(--td-card);
+  border: 1px solid var(--td-border);
+  border-radius: 14px;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.td-row:hover {
-  background: #e6e4db;
+.td-card-interactive:hover {
+  background: var(--td-card-hover);
+  border-color: var(--td-border-strong);
 }
 
-/* Signature obsidian radial hero card */
-.td-obsidian-card {
+/* Subtle diagonal stripe pattern for empty heatmap slots */
+.td-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #14141a,
+    #14141a 3px,
+    #1e1e26 3px,
+    #1e1e26 4.5px
+  );
+}
+
+/* Refined dark spotlight card (replaces loud solid-color bricks) */
+.td-violet-card {
   background:
-    radial-gradient(circle at 50% 44%, rgba(224, 152, 128, 0.22) 0%, rgba(20, 18, 16, 0) 58%),
-    linear-gradient(180deg, #1d1916 0%, #11100e 100%);
-  color: #f7f5f0;
-  border-radius: 30px;
+    radial-gradient(circle at 90% 10%, rgba(91, 156, 246, 0.16) 0%, rgba(91, 156, 246, 0) 55%),
+    linear-gradient(160deg, #121722 0%, #0f1015 100%);
+  border: 1px solid rgba(91, 156, 246, 0.28);
+  border-radius: 14px;
+  color: #fafafa;
 }
 
-/* Signature floating obsidian bottom pill dock */
-.td-dock {
-  background: rgba(20, 18, 16, 0.94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+/* Primary crisp white CTA pill (Linear / Vercel style) */
+.td-btn-violet {
+  background: #fafafa;
+  color: #09090b;
   border-radius: 9999px;
-  box-shadow:
-    0 18px 40px -12px rgba(20, 18, 16, 0.42),
-    0 4px 12px rgba(20, 18, 16, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  border: 1px solid #fafafa;
+  transition: opacity 150ms ease, background-color 150ms ease;
 }
 
+.td-btn-violet:hover {
+  background: #e4e4e7;
+}
+
+/* Restrained translucent status pills (no loud neon solid blocks) */
 .td-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   border-radius: 9999px;
-  padding: 0.22rem 0.65rem;
-  font-size: 0.72rem;
-  font-weight: 600;
+  padding: 0.18rem 0.6rem;
+  font-size: 0.6875rem;
+  font-weight: 500;
   line-height: 1rem;
   white-space: nowrap;
+  border: 1px solid transparent;
 }
 
-.td-pill-good {
-  background: var(--td-sage-soft);
-  color: var(--td-sage);
+.td-pill-lime {
+  background: rgba(52, 211, 153, 0.12);
+  color: #5eead4;
+  border-color: rgba(52, 211, 153, 0.24);
 }
 
-.td-pill-warn {
-  background: var(--td-amber-soft);
-  color: var(--td-amber);
+.td-pill-orange {
+  background: rgba(248, 113, 113, 0.12);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.24);
 }
 
-.td-pill-danger {
-  background: var(--td-crimson-soft);
-  color: var(--td-crimson);
-}
-
-.td-pill-periwinkle {
-  background: var(--td-periwinkle);
-  color: var(--td-periwinkle-deep);
-}
-
-.td-pill-blush {
-  background: var(--td-blush-soft);
-  color: #8f2d1f;
-}
-
-.td-pill-yellow {
-  background: var(--td-yellow);
-  color: #141210;
-}
-
-.td-pill-dark {
-  background: var(--td-obsidian);
-  color: #f7f5f0;
+.td-pill-violet {
+  background: rgba(91, 156, 246, 0.12);
+  color: #93c5fd;
+  border-color: rgba(91, 156, 246, 0.24);
 }
 
 .td-pill-muted {
-  background: #e9e7df;
-  color: var(--td-body);
+  background: #18181f;
+  color: #a1a1aa;
+  border-color: #272730;
 }
 
-/* Soft subtle scrollbars */
+/* Clean dark scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #0c0c0f;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(20, 18, 16, 0.16);
+  background: #282832;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 18, 16, 0.28);
-}
-
-.td-code-dark::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
+  background: #3a3a48;
 }

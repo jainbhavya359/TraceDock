@@ -12,6 +12,7 @@ function makeConfig(overrides: Partial<DashboardConfig> = {}): DashboardConfig {
     publicIngestKey: "td_pub_test",
     serverIngestKey: "td_srv_test",
     readKey: "td_read_test",
+    cronSecret: "td_cron_test",
     allowedOrigins: ["http://localhost:3000"],
     maxBatchBytes: 4096,
     maxBatchEvents: 50,

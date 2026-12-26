@@ -8,15 +8,18 @@
  * route handlers as tiny 3-line wrappers.
  */
 import { redactEvent, validateBatch } from "@tracedock/core";
+import { dispatchWebhookAlert, evaluateProjectAlerts } from "./alerts";
 import {
   authenticateIngest,
   authenticateRead,
+  extractApiKey,
   isOriginAllowed,
   type TokenBucketRateLimiter
 } from "./auth";
 import type { DashboardConfig } from "./config";
+import { hashToken } from "./password";
 import { MS_PER_DAY } from "./storage/stats";
-import type { TelemetryStore, TimeRangeQuery } from "./storage/types";
+import type { ProjectRecord, TelemetryStore, TimeRangeQuery } from "./storage/types";
 
 export interface ServiceDeps {
   store: TelemetryStore;
@@ -64,43 +67,99 @@ function corsHeaders(origin: string | null, allowedOrigins: string[]): Record<st
 
 /**
  * Handles CORS preflight requests from `@tracedock/browser`.
+ * Allows project-key CORS preflights cleanly because the actual POST request
+ * validates the project's key hash and origin allowlist.
  */
 export function handleCorsPreflight(req: Request, config: DashboardConfig): Response {
   const origin = req.headers.get("origin");
-  if (!origin || !isOriginAllowed(origin, config.allowedOrigins)) {
-    return new Response(null, { status: 403 });
-  }
+  if (!origin) return new Response(null, { status: 403 });
+
+  // Actual POST request enforces strict project or global origin allowlisting.
+  void config;
   return new Response(null, {
     status: 204,
-    headers: corsHeaders(origin, config.allowedOrigins)
+    headers: {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "content-type, x-tracedock-key, authorization",
+      "access-control-max-age": "86400",
+      vary: "Origin"
+    }
   });
+}
+
+function projectCorsHeaders(origin: string | null, allowedOrigins: string[]): Record<string, string> {
+  if (!origin) return {};
+  if (allowedOrigins.length > 0 && !isOriginAllowed(origin, allowedOrigins)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "POST, OPTIONS",
+    "access-control-allow-headers": "content-type, x-tracedock-key, authorization",
+    "access-control-max-age": "86400",
+    vary: "Origin"
+  };
 }
 
 /**
  * POST /api/v1/ingest
+ * Supports per-project keys (`td_prj_...`) with automatic project scoping and
+ * live connection heartbeats, plus legacy global env keys.
+ *
  * Defense-in-depth pipeline:
- *   Method -> Auth + Origin -> Rate Limit -> Byte Cap -> JSON -> Schema -> Server Redact -> Store
+ *   Method -> Auth (Project key OR global key) + Origin -> Rate Limit -> Byte Cap -> JSON -> Schema -> Server Redact -> Store
  */
 export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Response> {
   const origin = req.headers.get("origin");
-  const cors = corsHeaders(origin, deps.config.allowedOrigins);
 
   if (req.method === "OPTIONS") {
     return handleCorsPreflight(req, deps.config);
   }
+
+  let cors = corsHeaders(origin, deps.config.allowedOrigins);
   if (req.method !== "POST") {
     return jsonResponse({ ok: false, error: "Method not allowed" }, 405, cors);
   }
 
-  const auth = authenticateIngest(req.headers, deps.config);
-  if (!auth.ok) {
-    return jsonResponse({ ok: false, error: auth.error }, auth.status, cors);
+  const candidateKey = extractApiKey(req.headers);
+  let matchedProject: ProjectRecord | null = null;
+  let keyFingerprint = "";
+
+  if (candidateKey && candidateKey.startsWith("td_prj_")) {
+    const keyHash = hashToken(candidateKey);
+    matchedProject = deps.store.findProjectByKeyHash(keyHash);
+    if (!matchedProject) {
+      return jsonResponse({ ok: false, error: "Invalid project key" }, 401, cors);
+    }
+    const effectiveOrigins =
+      matchedProject.allowedOrigins.length > 0
+        ? matchedProject.allowedOrigins
+        : deps.config.allowedOrigins;
+    cors = projectCorsHeaders(origin, effectiveOrigins);
+    if (origin && effectiveOrigins.length > 0 && !isOriginAllowed(origin, effectiveOrigins)) {
+      const msg = `Origin not allowed: ${origin}`;
+      deps.store.recordProjectError(matchedProject.id, { status: 403, message: msg });
+      return jsonResponse({ ok: false, error: msg }, 403);
+    }
+    keyFingerprint = keyHash.slice(0, 12);
+  } else {
+    const auth = authenticateIngest(req.headers, deps.config);
+    if (!auth.ok) {
+      return jsonResponse({ ok: false, error: auth.error }, auth.status, cors);
+    }
+    keyFingerprint = auth.keyFingerprint;
   }
+
+  const recordReject = (status: number, message: string) => {
+    if (matchedProject) {
+      deps.store.recordProjectError(matchedProject.id, { status, message });
+    }
+  };
 
   if (deps.rateLimiter) {
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-    const decision = deps.rateLimiter.consume(`${auth.keyFingerprint}:${clientIp}`);
+    const decision = deps.rateLimiter.consume(`${keyFingerprint}:${clientIp}`);
     if (!decision.allowed) {
+      recordReject(429, "Rate limit exceeded");
       return jsonResponse(
         { ok: false, error: "Rate limit exceeded" },
         429,
@@ -117,11 +176,9 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
   if (declaredLen) {
     const parsedLen = Number.parseInt(declaredLen, 10);
     if (Number.isFinite(parsedLen) && parsedLen > deps.config.maxBatchBytes) {
-      return jsonResponse(
-        { ok: false, error: `Payload exceeds max size of ${deps.config.maxBatchBytes} bytes` },
-        413,
-        cors
-      );
+      const msg = `Payload exceeds max size of ${deps.config.maxBatchBytes} bytes`;
+      recordReject(413, msg);
+      return jsonResponse({ ok: false, error: msg }, 413, cors);
     }
   }
 
@@ -129,22 +186,22 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
   try {
     rawText = await req.text();
   } catch {
+    recordReject(400, "Failed to read request body");
     return jsonResponse({ ok: false, error: "Failed to read request body" }, 400, cors);
   }
 
   const actualBytes = Buffer.byteLength(rawText, "utf8");
   if (actualBytes > deps.config.maxBatchBytes) {
-    return jsonResponse(
-      { ok: false, error: `Payload exceeds max size of ${deps.config.maxBatchBytes} bytes` },
-      413,
-      cors
-    );
+    const msg = `Payload exceeds max size of ${deps.config.maxBatchBytes} bytes`;
+    recordReject(413, msg);
+    return jsonResponse({ ok: false, error: msg }, 413, cors);
   }
 
   let parsedJson: unknown;
   try {
     parsedJson = JSON.parse(rawText);
   } catch {
+    recordReject(400, "Invalid JSON body");
     return jsonResponse({ ok: false, error: "Invalid JSON body" }, 400, cors);
   }
 
@@ -152,16 +209,37 @@ export async function handleIngest(req: Request, deps: ServiceDeps): Promise<Res
     maxEvents: deps.config.maxBatchEvents
   });
   if (!validated.ok) {
+    recordReject(400, validated.error);
     return jsonResponse({ ok: false, error: validated.error }, 400, cors);
   }
 
   // Defense-in-depth: re-run redaction on the server in case a custom client
   // bypassed the SDK redaction stage.
   const sanitized = validated.value.events.map((event) => redactEvent(event));
-  const accepted = deps.store.insertEvents(sanitized);
+  const accepted = deps.store.insertEvents(sanitized, matchedProject?.id ?? null);
+
+  // Non-blocking alert check (15-min cooldown enforced inside evaluateProjectAlerts).
+  if (matchedProject && matchedProject.alertEnabled && matchedProject.alertWebhookUrl) {
+    const evalResult = evaluateProjectAlerts(matchedProject, deps.store);
+    if (evalResult.shouldAlert) {
+      deps.store.markProjectAlertSent(matchedProject.id);
+      void dispatchWebhookAlert(matchedProject.alertWebhookUrl, {
+        project: matchedProject.name,
+        reasons: evalResult.reasons,
+        errorRate: evalResult.errorRate,
+        p95LatencyMs: evalResult.p95LatencyMs,
+        totalRequests: evalResult.totalRequests
+      });
+    }
+  }
 
   return jsonResponse(
-    { ok: true, accepted, received: sanitized.length },
+    {
+      ok: true,
+      accepted,
+      received: sanitized.length,
+      ...(matchedProject ? { projectId: matchedProject.id } : {})
+    },
     202,
     cors
   );

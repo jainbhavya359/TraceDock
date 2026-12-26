@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+data
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+.env.*.local
+.git
+.agents
+skills

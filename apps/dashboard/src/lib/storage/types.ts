@@ -1,18 +1,95 @@
 /**
  * @tracedock/dashboard — Storage repository interface (`TelemetryStore`).
  *
- * Why a repository interface:
- * All ingestion handlers, query endpoints, and UI server components talk only
- * to `TelemetryStore`. Phase 4 ships `SqliteTelemetryStore` (zero-setup local
- * SQLite via Node 22's built-in `node:sqlite`), while upgrading later to
- * PostgreSQL, ClickHouse, or MongoDB requires only implementing this contract.
+ * All ingestion handlers, query endpoints, auth flows, and UI server components
+ * talk only to `TelemetryStore`. `SqliteTelemetryStore` provides zero-setup
+ * local persistence via Node 22's built-in `node:sqlite`.
  */
 import type { ErrorEvent, ErrorSource, SpanKind, SpanStatus, TelemetryEvent } from "@tracedock/core";
+
+export interface UserRecord {
+  id: string;
+  email: string;
+  name: string;
+  createdAtMs: number;
+}
+
+export interface UserWithPassword extends UserRecord {
+  passwordHash: string;
+}
+
+export interface AuthSessionRecord {
+  tokenHash: string;
+  userId: string;
+  createdAtMs: number;
+  expiresAtMs: number;
+}
+
+export type ProjectConnectionState = "connected" | "idle" | "waiting";
+
+export interface ProjectRecord {
+  id: string;
+  ownerId: string;
+  name: string;
+  slug: string;
+  keyPrefix: string;
+  keyHash: string;
+  allowedOrigins: string[];
+  createdAtMs: number;
+  lastEventAtMs: number | null;
+  lastServerEventAtMs: number | null;
+  lastBrowserEventAtMs: number | null;
+  lastErrorAtMs: number | null;
+  lastErrorStatus: number | null;
+  lastErrorMessage: string | null;
+  alertEnabled: boolean;
+  alertWebhookUrl: string | null;
+  alertErrorRateThreshold: number;
+  alertP95ThresholdMs: number;
+  lastAlertAtMs: number | null;
+}
+
+export interface ProjectAlertSettings {
+  alertEnabled: boolean;
+  alertWebhookUrl: string | null;
+  alertErrorRateThreshold: number;
+  alertP95ThresholdMs: number;
+  lastAlertAtMs: number | null;
+}
+
+export interface ProjectConnectionError {
+  status: number;
+  message: string;
+  atMs: number;
+}
+
+export interface ProjectConnectionStatus {
+  state: ProjectConnectionState;
+  lastEventAtMs: number | null;
+  lastServerEventAtMs: number | null;
+  lastBrowserEventAtMs: number | null;
+  serverConnected: boolean;
+  browserConnected: boolean;
+  totalEvents: number;
+  lastError: ProjectConnectionError | null;
+}
+
+export interface ProjectSummary extends ProjectRecord {
+  connection: ProjectConnectionStatus;
+  overview: {
+    totalRequests: number;
+    errorRate: number;
+    p95LatencyMs: number;
+    errorCount: number;
+    pageViews: number;
+  };
+}
 
 export interface TimeRangeQuery {
   fromMs: number;
   toMs: number;
   service?: string | undefined;
+  projectId?: string | undefined;
 }
 
 export interface RecentTracesQuery extends TimeRangeQuery {
@@ -86,6 +163,7 @@ export interface TraceSpanNode {
 export interface TraceWaterfall {
   traceId: string;
   service: string;
+  projectId: string | null;
   startedAtMs: number;
   totalDurationMs: number;
   status: SpanStatus;
@@ -169,17 +247,73 @@ export interface PruneResult {
 }
 
 export interface TelemetryStore {
-  insertEvents(events: TelemetryEvent[]): number;
-  getServices(): string[];
+  // Telemetry ingestion & queries
+  insertEvents(events: TelemetryEvent[], projectId?: string | null): number;
+  getServices(projectId?: string): string[];
   getOverview(query: TimeRangeQuery): OverviewMetrics;
   getRouteMetrics(query: TimeRangeQuery): RouteMetric[];
   getRecentTraces(query: RecentTracesQuery): RecentTraceSummary[];
-  getTrace(traceId: string): TraceWaterfall | null;
+  getTrace(traceId: string, projectId?: string): TraceWaterfall | null;
   getErrorGroups(query: ErrorGroupsQuery): ErrorGroupSummary[];
   getErrorGroupDetail(fingerprint: string, query: TimeRangeQuery): ErrorGroupDetail | null;
   getPageMetrics(query: TimeRangeQuery): PageMetric[];
   getRetentionCohorts(query: TimeRangeQuery, offsets?: number[]): RetentionCohort[];
   getImpactCorrelation(query: TimeRangeQuery): ImpactCorrelationBucket[];
   pruneOlderThan(cutoffMs: number): PruneResult;
+
+  // Users & sessions
+  createUser(input: { email: string; name: string; passwordHash: string }): UserRecord;
+  findUserByEmail(email: string): UserWithPassword | null;
+  findUserById(userId: string): UserRecord | null;
+  createAuthSession(input: { tokenHash: string; userId: string; expiresAtMs: number }): void;
+  findUserBySessionTokenHash(tokenHash: string, nowMs?: number): UserRecord | null;
+  deleteAuthSession(tokenHash: string): void;
+  pruneExpiredSessions(nowMs?: number): number;
+
+  // Projects & per-project keys
+  createProject(input: {
+    ownerId: string;
+    name: string;
+    slug: string;
+    keyHash: string;
+    keyPrefix: string;
+    allowedOrigins: string[];
+  }): ProjectRecord;
+  listProjectsByOwner(ownerId: string): ProjectRecord[];
+  findProjectById(projectId: string): ProjectRecord | null;
+  findProjectByIdForOwner(projectId: string, ownerId: string): ProjectRecord | null;
+  findProjectByKeyHash(keyHash: string): ProjectRecord | null;
+  updateProject(
+    projectId: string,
+    ownerId: string,
+    updates: {
+      name?: string;
+      allowedOrigins?: string[];
+      alertEnabled?: boolean;
+      alertWebhookUrl?: string | null;
+      alertErrorRateThreshold?: number;
+      alertP95ThresholdMs?: number;
+    }
+  ): ProjectRecord | null;
+  markProjectAlertSent(projectId: string, tsMs?: number): void;
+  rotateProjectKey(
+    projectId: string,
+    ownerId: string,
+    keyHash: string,
+    keyPrefix: string
+  ): ProjectRecord | null;
+  deleteProject(projectId: string, ownerId: string): boolean;
+  recordProjectHeartbeat(
+    projectId: string,
+    input: { tsMs: number; hasServer: boolean; hasBrowser: boolean }
+  ): void;
+  recordProjectError(
+    projectId: string,
+    input: { status: number; message: string; tsMs?: number }
+  ): void;
+  getProjectConnectionStatus(projectId: string, nowMs?: number): ProjectConnectionStatus;
+  getLegacyEventCount(): number;
+  assignLegacyEventsToProject(projectId: string, services?: string[]): number;
+
   close(): void;
 }

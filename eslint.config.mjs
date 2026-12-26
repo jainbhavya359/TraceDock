@@ -24,6 +24,7 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/coverage/**",
       "skills/**",
+      ".agents/**",
       "data/**",
       "*.db",
       "*.db-*"

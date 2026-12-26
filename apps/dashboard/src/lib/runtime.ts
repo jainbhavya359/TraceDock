@@ -15,6 +15,8 @@ interface RuntimeState extends ServiceDeps {
   config: DashboardConfig;
   store: SqliteTelemetryStore;
   rateLimiter: TokenBucketRateLimiter;
+  loginRateLimiter: TokenBucketRateLimiter;
+  signupRateLimiter: TokenBucketRateLimiter;
 }
 
 declare global {
@@ -26,7 +28,15 @@ export function getRuntime(): RuntimeState {
     const config = loadConfig();
     const store = new SqliteTelemetryStore(config.dbPath);
     const rateLimiter = new TokenBucketRateLimiter(config.rateLimitPerMin);
-    globalThis.__tracedockRuntime = { config, store, rateLimiter };
+    const loginRateLimiter = new TokenBucketRateLimiter(10);
+    const signupRateLimiter = new TokenBucketRateLimiter(5);
+    globalThis.__tracedockRuntime = {
+      config,
+      store,
+      rateLimiter,
+      loginRateLimiter,
+      signupRateLimiter
+    };
   }
   return globalThis.__tracedockRuntime;
 }
