@@ -15,7 +15,7 @@ Drop TraceDock into any Next.js App Router, Node/Express, or browser application
 
 ```ts
 // src/instrumentation.ts
-import { createInstrumentationRegister } from "@tracedock/nextjs";
+import { createInstrumentationRegister } from "@tracedock-dev/nextjs";
 
 export const register = createInstrumentationRegister({
   service: "my-nextjs-app",
@@ -29,7 +29,7 @@ export const register = createInstrumentationRegister({
 ```ts
 // src/lib/db.ts
 import mongoose from "mongoose";
-import { attachMongooseTelemetry } from "@tracedock/nextjs";
+import { attachMongooseTelemetry } from "@tracedock-dev/nextjs";
 
 attachMongooseTelemetry(mongoose); // hot-reload safe; tracks find/update/save/aggregate + errors
 ```
@@ -38,8 +38,8 @@ attachMongooseTelemetry(mongoose); // hot-reload safe; tracks find/update/save/a
 
 ```ts
 // src/app/api/orders/route.ts
-import { withTelemetry } from "@tracedock/nextjs";
-import { setTraceUser } from "@tracedock/node";
+import { withTelemetry } from "@tracedock-dev/nextjs";
+import { setTraceUser } from "@tracedock-dev/node";
 import Order from "@/models/Order";
 
 export const GET = withTelemetry(
@@ -63,7 +63,7 @@ What happens automatically:
 
 ```ts
 // src/lib/http.ts
-import { createTracedFetch } from "@tracedock/nextjs";
+import { createTracedFetch } from "@tracedock-dev/nextjs";
 
 export const apiFetch = createTracedFetch(fetch, {
   // Propagate traceparent + session headers ONLY to services you trust.
@@ -77,7 +77,7 @@ export const apiFetch = createTracedFetch(fetch, {
 // src/components/TraceDockProvider.tsx
 "use client";
 import { useEffect } from "react";
-import { initTraceDock } from "@tracedock/browser";
+import { initTraceDock } from "@tracedock-dev/browser";
 
 export function TraceDockProvider() {
   useEffect(() => {
@@ -106,7 +106,7 @@ import {
   installShutdownHooks,
   createHttpMiddleware,
   withSpan
-} from "@tracedock/node";
+} from "@tracedock-dev/node";
 
 initNodeTelemetry({
   service: "billing-api",

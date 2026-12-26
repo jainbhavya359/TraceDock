@@ -1,5 +1,5 @@
 /**
- * @tracedock/browser — Lightweight (<5KB gzipped) zero-dependency client SDK.
+ * @tracedock-dev/browser — Lightweight (<5KB gzipped) zero-dependency client SDK.
  *
  * Captures:
  * - Page views, SPA route transitions, and `pagehide` exit duration
@@ -91,7 +91,7 @@ export function initTraceDock(options: BrowserTelemetryOptions): BrowserTelemetr
     const body = JSON.stringify({
       v: 1,
       sent_at: Date.now(),
-      sdk: `@tracedock/browser@${TRACEDOCK_BROWSER_VERSION}`,
+      sdk: `@tracedock-dev/browser@${TRACEDOCK_BROWSER_VERSION}`,
       events
     });
     sendPayload(resolvedEndpoint, resolvedApiKey, body, unload);

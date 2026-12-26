@@ -28,7 +28,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          npm publish --access public --provenance --workspace=@tracedock/core
-          npm publish --access public --provenance --workspace=@tracedock/node
-          npm publish --access public --provenance --workspace=@tracedock/nextjs
-          npm publish --access public --provenance --workspace=@tracedock/browser
+          npm publish --access public --provenance --workspace=@tracedock-dev/core
+          npm publish --access public --provenance --workspace=@tracedock-dev/node
+          npm publish --access public --provenance --workspace=@tracedock-dev/nextjs
+          npm publish --access public --provenance --workspace=@tracedock-dev/browser

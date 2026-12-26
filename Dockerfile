@@ -14,8 +14,8 @@ FROM node:22-bookworm-slim AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build --workspace=@tracedock/core \
- && npm run build --workspace=@tracedock/dashboard
+RUN npm run build --workspace=@tracedock-dev/core \
+ && npm run build --workspace=@tracedock-dev/dashboard
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
@@ -34,4 +34,4 @@ COPY --from=builder --chown=node:node /app/apps/dashboard ./apps/dashboard
 
 VOLUME ["/data"]
 EXPOSE 3001
-CMD ["npm", "run", "start", "--workspace=@tracedock/dashboard"]
+CMD ["npm", "run", "start", "--workspace=@tracedock-dev/dashboard"]

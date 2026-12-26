@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Framework-agnostic telemetry engine.
+ * @tracedock-dev/core — Framework-agnostic telemetry engine.
  *
  * Architecture rule:
  * Zero runtime dependencies and zero `node:*` or DOM-only imports so the exact

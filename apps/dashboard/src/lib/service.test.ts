@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { REDACTED, TRACEDOCK_PROTOCOL_VERSION, type IngestBatch } from "@tracedock/core";
+import { REDACTED, TRACEDOCK_PROTOCOL_VERSION, type IngestBatch } from "@tracedock-dev/core";
 import { TokenBucketRateLimiter } from "./auth";
 import type { DashboardConfig } from "./config";
 import { handleIngest, handleQuery } from "./service";
@@ -25,7 +25,7 @@ function makeBatch(overrides: Partial<IngestBatch> = {}): IngestBatch {
   return {
     v: TRACEDOCK_PROTOCOL_VERSION,
     sent_at: Date.now(),
-    sdk: "@tracedock/node@0.1.0",
+    sdk: "@tracedock-dev/node@0.1.0",
     events: [
       {
         v: TRACEDOCK_PROTOCOL_VERSION,

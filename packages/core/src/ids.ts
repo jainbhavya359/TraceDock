@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Trace IDs & W3C `traceparent` utilities.
+ * @tracedock-dev/core — Trace IDs & W3C `traceparent` utilities.
  *
  * Why W3C Trace Context (`traceparent`):
  * Using the standard `00-<trace_id>-<span_id>-<flags>` header format makes
@@ -7,7 +7,7 @@
  * keeping our own code tiny and dependency-free.
  *
  * Why `globalThis.crypto.getRandomValues` instead of `node:crypto`:
- * Keeps `@tracedock/core` 100% runtime-agnostic (Node 22, Edge, browsers, Bun)
+ * Keeps `@tracedock-dev/core` 100% runtime-agnostic (Node 22, Edge, browsers, Bun)
  * with zero conditional imports.
  */
 

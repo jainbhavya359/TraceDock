@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Local-first SQLite `TelemetryStore` adapter.
+ * @tracedock-dev/dashboard — Local-first SQLite `TelemetryStore` adapter.
  *
  * Supports:
  * - Zero-setup local observability via Node 22's built-in `node:sqlite`.
@@ -17,7 +17,7 @@ import type {
   SpanKind,
   SpanStatus,
   TelemetryEvent
-} from "@tracedock/core";
+} from "@tracedock-dev/core";
 import {
   MS_PER_DAY,
   aggregateCohortOffset,

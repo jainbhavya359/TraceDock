@@ -3,7 +3,7 @@
  *
  * Why resolve workspace packages directly to `src/index.ts` in tests:
  * It lets cross-package tests run immediately with zero pre-build step while
- * keeping real package specifiers (`@tracedock/core`, etc.) in imports.
+ * keeping real package specifiers (`@tracedock-dev/core`, etc.) in imports.
  * Production builds and consumers still resolve via each package's `exports`.
  */
 import path from "node:path";
@@ -15,10 +15,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   resolve: {
     alias: {
-      "@tracedock/core": path.resolve(__dirname, "packages/core/src/index.ts"),
-      "@tracedock/node": path.resolve(__dirname, "packages/node/src/index.ts"),
-      "@tracedock/nextjs": path.resolve(__dirname, "packages/nextjs/src/index.ts"),
-      "@tracedock/browser": path.resolve(__dirname, "packages/browser/src/index.ts")
+      "@tracedock-dev/core": path.resolve(__dirname, "packages/core/src/index.ts"),
+      "@tracedock-dev/node": path.resolve(__dirname, "packages/node/src/index.ts"),
+      "@tracedock-dev/nextjs": path.resolve(__dirname, "packages/nextjs/src/index.ts"),
+      "@tracedock-dev/browser": path.resolve(__dirname, "packages/browser/src/index.ts")
     }
   },
   test: {

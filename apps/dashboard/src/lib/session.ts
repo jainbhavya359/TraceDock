@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Server-side cookie session & CSRF helpers.
+ * @tracedock-dev/dashboard — Server-side cookie session & CSRF helpers.
  *
  * Security measures:
  * - Opaque 256-bit random session token stored in an `HttpOnly`, `SameSite=Lax` cookie.

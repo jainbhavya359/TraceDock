@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Shared URL search-param parsing & formatting helpers.
+ * @tracedock-dev/dashboard — Shared URL search-param parsing & formatting helpers.
  */
 import { MS_PER_DAY } from "./storage/stats";
 

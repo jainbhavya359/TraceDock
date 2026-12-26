@@ -1,5 +1,5 @@
 {
-  "name": "@tracedock/node",
+  "name": "@tracedock-dev/node",
   "version": "0.1.0",
   "description": "Node.js telemetry SDK with AsyncLocalStorage trace propagation, zero-wrapper HTTP auto-tracing, and Express middleware.",
   "license": "MIT",
@@ -43,7 +43,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@tracedock/core": "0.1.0"
+    "@tracedock-dev/core": "0.1.0"
   },
   "scripts": {
     "build": "tsup",

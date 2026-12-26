@@ -24,7 +24,7 @@ import {
   type SpanEvent,
   type TelemetryEvent,
   type VitalEvent
-} from "@tracedock/core";
+} from "@tracedock-dev/core";
 import { MS_PER_DAY } from "../apps/dashboard/src/lib/storage/stats";
 import { SqliteTelemetryStore } from "../apps/dashboard/src/lib/storage/sqlite";
 
@@ -565,7 +565,7 @@ function main() {
     }
   }
 
-  // Pass every seeded event through the real @tracedock/core redaction engine
+  // Pass every seeded event through the real @tracedock-dev/core redaction engine
   // so sample payloads in Error Explorer demonstrate automatic PII scrubbing.
   const sanitized = events.map((e) => redactEvent(e));
   const inserted = store.insertEvents(sanitized);

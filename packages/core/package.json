@@ -1,5 +1,5 @@
 {
-  "name": "@tracedock/core",
+  "name": "@tracedock-dev/core",
   "version": "0.1.0",
   "description": "Framework-agnostic telemetry schema, redaction, error fingerprinting, sampling, batching, and safe transport.",
   "license": "MIT",

@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — SSRF-safe webhook alert validator & evaluator.
+ * @tracedock-dev/dashboard — SSRF-safe webhook alert validator & evaluator.
  *
  * Supports Slack, Discord, and generic JSON webhooks with a 15-minute cooldown
  * per project so sustained outages never flood notification channels.

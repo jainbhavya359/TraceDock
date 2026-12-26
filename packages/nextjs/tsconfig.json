@@ -3,8 +3,8 @@
   "compilerOptions": {
     "noEmit": true,
     "paths": {
-      "@tracedock/core": ["../core/src/index.ts"],
-      "@tracedock/node": ["../node/src/index.ts"]
+      "@tracedock-dev/core": ["../core/src/index.ts"],
+      "@tracedock-dev/node": ["../node/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"]

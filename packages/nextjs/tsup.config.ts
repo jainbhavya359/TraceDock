@@ -1,5 +1,5 @@
 /**
- * Build config for @tracedock/nextjs.
+ * Build config for @tracedock-dev/nextjs.
  *
  * Why keep `next`, `mongoose`, and sibling TraceDock packages external:
  * Peer/sibling deps must resolve to the host app's single installed instance
@@ -14,5 +14,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: "node22",
-  external: ["@tracedock/core", "@tracedock/node", "next", "next/server", "mongoose"]
+  external: ["@tracedock-dev/core", "@tracedock-dev/node", "next", "next/server", "mongoose"]
 });

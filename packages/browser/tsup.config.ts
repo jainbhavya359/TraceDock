@@ -1,5 +1,5 @@
 /**
- * Build config for @tracedock/browser.
+ * Build config for @tracedock-dev/browser.
  *
  * Why minify and include an IIFE bundle:
  * Browser telemetry ships to every end user's device. A strict `<5KB` gzipped

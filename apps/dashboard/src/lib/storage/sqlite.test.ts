@@ -5,7 +5,7 @@ import {
   type PageEvent,
   type SpanEvent,
   type VitalEvent
-} from "@tracedock/core";
+} from "@tracedock-dev/core";
 import { SqliteTelemetryStore } from "./sqlite";
 import { MS_PER_DAY } from "./stats";
 

@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Deterministic error fingerprinting.
+ * @tracedock-dev/core — Deterministic error fingerprinting.
  *
  * Why normalize before hashing:
  * Raw error messages contain dynamic noise (`User 507f1f77bcf86cd799439011 not found`,
@@ -32,7 +32,7 @@ const NUMBER_RE = /\b\d+\b/g;
 const WHITESPACE_RE = /\s+/g;
 
 const LIBRARY_FRAME_RE =
-  /(?:node:internal|node_modules\/|node_modules\\|@tracedock\/|@tracedock\\|\(internal\/|webpack-internal:)/i;
+  /(?:node:internal|node_modules\/|node_modules\\|@tracedock(?:-dev)?\/|@tracedock(?:-dev)?\\|\(internal\/|webpack-internal:)/i;
 
 /**
  * Normalizes dynamic values out of an error message so equivalent errors hash

@@ -1,5 +1,5 @@
 /**
- * Build config for @tracedock/core.
+ * Build config for @tracedock-dev/core.
  *
  * Why dual ESM + CJS output:
  * Modern apps (Next.js App Router, Vite) consume ESM, while legacy Node/Express

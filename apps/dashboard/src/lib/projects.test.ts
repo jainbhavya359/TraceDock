@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { TRACEDOCK_PROTOCOL_VERSION, type IngestBatch } from "@tracedock/core";
+import { TRACEDOCK_PROTOCOL_VERSION, type IngestBatch } from "@tracedock-dev/core";
 import type { DashboardConfig } from "./config";
 import {
   generateProjectKey,
@@ -111,7 +111,7 @@ describe("accounts, projects, isolation, and connection status", () => {
     const batchA: IngestBatch = {
       v: TRACEDOCK_PROTOCOL_VERSION,
       sent_at: now,
-      sdk: "@tracedock/nextjs@0.1.0",
+      sdk: "@tracedock-dev/nextjs@0.1.0",
       events: [
         {
           v: TRACEDOCK_PROTOCOL_VERSION,
@@ -170,7 +170,7 @@ describe("accounts, projects, isolation, and connection status", () => {
     const batchB: IngestBatch = {
       v: TRACEDOCK_PROTOCOL_VERSION,
       sent_at: now,
-      sdk: "@tracedock/browser@0.1.0",
+      sdk: "@tracedock-dev/browser@0.1.0",
       events: [
         {
           v: TRACEDOCK_PROTOCOL_VERSION,

@@ -1,5 +1,5 @@
 /**
- * @tracedock/browser — Reliable beacon / keepalive transport.
+ * @tracedock-dev/browser — Reliable beacon / keepalive transport.
  *
  * Uses `fetch(..., { keepalive: true })` so custom `x-tracedock-key` headers
  * work during both normal flushes and page unloads, falling back to

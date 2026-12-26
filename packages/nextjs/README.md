@@ -1,4 +1,4 @@
-# @tracedock/nextjs
+# @tracedock-dev/nextjs
 
 Next.js App Router telemetry adapter for [TraceDock](https://github.com/jainbhavya359/TraceDock). Connect once in `src/instrumentation.ts` for **zero-wrapper `/api/*` auto-tracing**, normalized route paths (`/api/orders/[id]`), Next.js 15+ `onRequestError` capture, serverless-safe `after()` flushing, and optional Mongoose/`fetch` waterfall plugins.
 
@@ -7,14 +7,14 @@ Next.js App Router telemetry adapter for [TraceDock](https://github.com/jainbhav
 ## Install
 
 ```bash
-npm install @tracedock/nextjs
+npm install @tracedock-dev/nextjs
 ```
 
 ## Quick Start
 
 ### 1. `src/instrumentation.ts`
 ```ts
-import { connectTraceDock } from "@tracedock/nextjs";
+import { connectTraceDock } from "@tracedock-dev/nextjs";
 
 export const register = connectTraceDock({
   key: process.env.TRACEDOCK_KEY!,
@@ -22,14 +22,14 @@ export const register = connectTraceDock({
 });
 
 // Optional (Next.js 15+): capture unhandled server/render errors automatically
-export { onRequestError } from "@tracedock/nextjs";
+export { onRequestError } from "@tracedock-dev/nextjs";
 ```
 
 ### 2. Optional — `next.config.ts`
 Keep the SDKs external on the server so chunks share one global singleton:
 ```ts
 const nextConfig = {
-  serverExternalPackages: ["@tracedock/core", "@tracedock/node", "@tracedock/nextjs"]
+  serverExternalPackages: ["@tracedock-dev/core", "@tracedock-dev/node", "@tracedock-dev/nextjs"]
 };
 export default nextConfig;
 ```
@@ -37,7 +37,7 @@ export default nextConfig;
 ### 3. Optional — Mongoose DB query waterfalls (attach once in `src/lib/db.ts`)
 ```ts
 import mongoose from "mongoose";
-import { attachMongooseTelemetry } from "@tracedock/nextjs";
+import { attachMongooseTelemetry } from "@tracedock-dev/nextjs";
 
 attachMongooseTelemetry(mongoose);
 ```

@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Runtime configuration loader.
+ * @tracedock-dev/dashboard — Runtime configuration loader.
  *
  * Reads split API keys, storage path, and ingestion guardrails from environment
  * variables with safe local-development defaults.

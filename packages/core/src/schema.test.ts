@@ -93,7 +93,7 @@ describe("schema validation", () => {
     const batch = {
       v: TRACEDOCK_PROTOCOL_VERSION,
       sent_at: Date.now(),
-      sdk: "@tracedock/node@0.1.0",
+      sdk: "@tracedock-dev/node@0.1.0",
       events: [validSpan(), validSpan({ event_id: "fedcba9876543210fedcba9876543210" })]
     };
 

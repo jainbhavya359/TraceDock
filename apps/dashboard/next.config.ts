@@ -1,5 +1,5 @@
 /**
- * Next.js configuration for @tracedock/dashboard.
+ * Next.js configuration for @tracedock-dev/dashboard.
  *
  * Why `serverExternalPackages`:
  * `node:sqlite` is a Node 22 built-in module. Marking it external prevents
@@ -14,7 +14,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["node:sqlite"],
-  transpilePackages: ["@tracedock/core"],
+  transpilePackages: ["@tracedock-dev/core"],
   turbopack: {
     root: path.resolve(import.meta.dirname, "../..")
   }

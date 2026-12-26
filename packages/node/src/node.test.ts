@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import type { SpanEvent, TelemetryEvent } from "@tracedock/core";
+import type { SpanEvent, TelemetryEvent } from "@tracedock-dev/core";
 import {
   NodeTelemetryClient,
   createHttpMiddleware,
@@ -17,7 +17,7 @@ import {
   withSpan
 } from "./index.js";
 
-describe("@tracedock/node", () => {
+describe("@tracedock-dev/node", () => {
   it("isolates AsyncLocalStorage trace context across concurrent requests", async () => {
     const captured: TelemetryEvent[] = [];
     const client = new NodeTelemetryClient({

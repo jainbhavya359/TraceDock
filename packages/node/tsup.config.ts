@@ -1,7 +1,7 @@
 /**
- * Build config for @tracedock/node.
+ * Build config for @tracedock-dev/node.
  *
- * Why keep `@tracedock/core` external:
+ * Why keep `@tracedock-dev/core` external:
  * Avoids duplicating core code inside consumers' bundles when they install
  * multiple TraceDock packages together.
  */
@@ -14,5 +14,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   target: "node22",
-  external: ["@tracedock/core"]
+  external: ["@tracedock-dev/core"]
 });

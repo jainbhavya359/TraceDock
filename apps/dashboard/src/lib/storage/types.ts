@@ -1,11 +1,11 @@
 /**
- * @tracedock/dashboard — Storage repository interface (`TelemetryStore`).
+ * @tracedock-dev/dashboard — Storage repository interface (`TelemetryStore`).
  *
  * All ingestion handlers, query endpoints, auth flows, and UI server components
  * talk only to `TelemetryStore`. `SqliteTelemetryStore` provides zero-setup
  * local persistence via Node 22's built-in `node:sqlite`.
  */
-import type { ErrorEvent, ErrorSource, SpanKind, SpanStatus, TelemetryEvent } from "@tracedock/core";
+import type { ErrorEvent, ErrorSource, SpanKind, SpanStatus, TelemetryEvent } from "@tracedock-dev/core";
 
 export interface UserRecord {
   id: string;

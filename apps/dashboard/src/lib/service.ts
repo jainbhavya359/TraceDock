@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Framework-agnostic HTTP ingestion & query service.
+ * @tracedock-dev/dashboard — Framework-agnostic HTTP ingestion & query service.
  *
  * Why pure Web `Request`/`Response` handlers:
  * Next.js App Router, Cloudflare Workers, Bun, and modern Node HTTP adapters
@@ -7,7 +7,7 @@
  * exercise the real HTTP contract in milliseconds and keeps Phase 6 Next.js
  * route handlers as tiny 3-line wrappers.
  */
-import { redactEvent, validateBatch } from "@tracedock/core";
+import { redactEvent, validateBatch } from "@tracedock-dev/core";
 import { dispatchWebhookAlert, evaluateProjectAlerts } from "./alerts";
 import {
   authenticateIngest,
@@ -66,7 +66,7 @@ function corsHeaders(origin: string | null, allowedOrigins: string[]): Record<st
 }
 
 /**
- * Handles CORS preflight requests from `@tracedock/browser`.
+ * Handles CORS preflight requests from `@tracedock-dev/browser`.
  * Allows project-key CORS preflights cleanly because the actual POST request
  * validates the project's key hash and origin allowlist.
  */

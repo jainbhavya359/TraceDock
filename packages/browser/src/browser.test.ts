@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { validateBatch } from "@tracedock/core";
+import { validateBatch } from "@tracedock-dev/core";
 import { initTraceDock } from "./index.js";
 
-describe("@tracedock/browser", () => {
+describe("@tracedock-dev/browser", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -31,7 +31,7 @@ describe("@tracedock/browser", () => {
     const sent = requests[0]!;
     expect((sent.init?.headers as Record<string, string>)["x-tracedock-key"]).toBe("td_pub_demo");
 
-    // Cross-package contract check: @tracedock/core validator must accept every browser event!
+    // Cross-package contract check: @tracedock-dev/core validator must accept every browser event!
     const batch = JSON.parse(String(sent.init?.body));
     const result = validateBatch(batch);
     expect(result.ok).toBe(true);

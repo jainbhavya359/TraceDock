@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Privacy & secret redaction engine.
+ * @tracedock-dev/core — Privacy & secret redaction engine.
  *
  * Why redact *inside the SDK before events leave the host process*:
  * Secrets (passwords, Bearer tokens, cookies, API keys, PII) should never even

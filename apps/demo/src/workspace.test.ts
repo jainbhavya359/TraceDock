@@ -1,15 +1,15 @@
 /**
  * Phase 2 workspace smoke test.
  *
- * Lives in `apps/demo` (top of the dependency graph) so `@tracedock/core`
+ * Lives in `apps/demo` (top of the dependency graph) so `@tracedock-dev/core`
  * never develops an upward dependency on higher-level SDK packages.
  * Verifies Vitest resolves all workspace aliases directly to `src/index.ts`.
  */
 import { describe, expect, it } from "vitest";
-import { TRACEDOCK_CORE_VERSION, TRACEDOCK_PROTOCOL_VERSION } from "@tracedock/core";
-import { TRACEDOCK_NODE_VERSION } from "@tracedock/node";
-import { TRACEDOCK_NEXTJS_VERSION } from "@tracedock/nextjs";
-import { TRACEDOCK_BROWSER_VERSION } from "@tracedock/browser";
+import { TRACEDOCK_CORE_VERSION, TRACEDOCK_PROTOCOL_VERSION } from "@tracedock-dev/core";
+import { TRACEDOCK_NODE_VERSION } from "@tracedock-dev/node";
+import { TRACEDOCK_NEXTJS_VERSION } from "@tracedock-dev/nextjs";
+import { TRACEDOCK_BROWSER_VERSION } from "@tracedock-dev/browser";
 
 describe("workspace baseline", () => {
   it("resolves all TraceDock SDK packages cleanly", () => {

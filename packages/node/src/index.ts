@@ -1,5 +1,5 @@
 /**
- * @tracedock/node — Node.js telemetry SDK with `AsyncLocalStorage` propagation.
+ * @tracedock-dev/node — Node.js telemetry SDK with `AsyncLocalStorage` propagation.
  */
 export * from "./context.js";
 export * from "./client.js";

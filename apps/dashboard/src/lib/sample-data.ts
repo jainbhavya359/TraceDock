@@ -1,9 +1,9 @@
 /**
- * @tracedock/dashboard — Generates realistic sample telemetry scoped strictly
+ * @tracedock-dev/dashboard — Generates realistic sample telemetry scoped strictly
  * to one sandbox project so new users can explore TraceDock in a single click.
  */
 import { randomUUID } from "node:crypto";
-import { TRACEDOCK_PROTOCOL_VERSION, type TelemetryEvent } from "@tracedock/core";
+import { TRACEDOCK_PROTOCOL_VERSION, type TelemetryEvent } from "@tracedock-dev/core";
 import { MS_PER_DAY } from "./storage/stats";
 
 function id32(): string {

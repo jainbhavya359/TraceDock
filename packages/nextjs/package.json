@@ -1,5 +1,5 @@
 {
-  "name": "@tracedock/nextjs",
+  "name": "@tracedock-dev/nextjs",
   "version": "0.1.0",
   "description": "Next.js App Router telemetry adapter with zero-wrapper API auto-tracing, onRequestError, after() flushing, and Mongoose/fetch plugins.",
   "license": "MIT",
@@ -43,8 +43,8 @@
     "README.md"
   ],
   "dependencies": {
-    "@tracedock/core": "0.1.0",
-    "@tracedock/node": "0.1.0"
+    "@tracedock-dev/core": "0.1.0",
+    "@tracedock-dev/node": "0.1.0"
   },
   "peerDependencies": {
     "next": ">=14.0.0",

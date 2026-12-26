@@ -1,12 +1,12 @@
 /**
- * @tracedock/nextjs — Instrumented `fetch` wrapper for external call spans.
+ * @tracedock-dev/nextjs — Instrumented `fetch` wrapper for external call spans.
  *
  * Automatically records `"external"` spans inside the active `AsyncLocalStorage`
  * trace and optionally propagates W3C `traceparent` / `x-trace-id` headers to
  * allowlisted internal origins (never leaks internal session headers to random
  * third-party APIs by default).
  */
-import { getOutgoingTraceHeaders, withSpan, type NodeTelemetryClient } from "@tracedock/node";
+import { getOutgoingTraceHeaders, withSpan, type NodeTelemetryClient } from "@tracedock-dev/node";
 
 export interface TracedFetchOptions {
   client?: NodeTelemetryClient | undefined;

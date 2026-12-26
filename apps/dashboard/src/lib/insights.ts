@@ -1,11 +1,11 @@
 /**
- * @tracedock/dashboard — Pure insight & interpretation helpers.
+ * @tracedock-dev/dashboard — Pure insight & interpretation helpers.
  *
  * Turns raw telemetry aggregates into plain-English verdicts, prioritized
  * investigation items, bottleneck explanations, and Web Vital ratings so the
  * dashboard helps users *understand* what happened rather than dumping numbers.
  */
-import type { SpanKind } from "@tracedock/core";
+import type { SpanKind } from "@tracedock-dev/core";
 import type {
   ErrorGroupSummary,
   ImpactCorrelationBucket,

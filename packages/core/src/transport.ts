@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Non-blocking HTTP transport with retry & circuit breaker.
+ * @tracedock-dev/core — Non-blocking HTTP transport with retry & circuit breaker.
  *
  * Why a circuit breaker belongs in a telemetry SDK:
  * When the ingestion backend is down, blindly retrying every batch wastes

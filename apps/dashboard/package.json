@@ -1,11 +1,11 @@
 {
-  "name": "@tracedock/dashboard",
+  "name": "@tracedock-dev/dashboard",
   "version": "0.1.0",
   "private": true,
   "description": "Integrated ingestion API, query API, local-first SQLite storage adapter, and observability dashboard UI.",
   "type": "module",
   "dependencies": {
-    "@tracedock/core": "0.1.0",
+    "@tracedock-dev/core": "0.1.0",
     "lucide-react": "^0.562.0",
     "next": "16.1.1",
     "react": "19.2.3",

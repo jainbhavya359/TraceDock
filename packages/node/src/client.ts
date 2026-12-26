@@ -1,7 +1,7 @@
 /**
- * @tracedock/node — Server telemetry client & global singleton.
+ * @tracedock-dev/node — Server telemetry client & global singleton.
  *
- * Connects `@tracedock/core` pieces (sampling -> redaction -> batching -> safe
+ * Connects `@tracedock-dev/core` pieces (sampling -> redaction -> batching -> safe
  * HTTP transport) and enriches every event automatically with active
  * `AsyncLocalStorage` correlation IDs.
  */
@@ -21,7 +21,7 @@ import {
   type TelemetryAttributes,
   type TelemetryEvent,
   type TransportDiagnostics
-} from "@tracedock/core";
+} from "@tracedock-dev/core";
 import { getActiveTrace } from "./context.js";
 import { installAutoHttpTracing, type AutoHttpTracingOptions } from "./auto-http.js";
 
@@ -92,7 +92,7 @@ export class NodeTelemetryClient {
       const transport = new HttpTransport({
         endpoint: resolvedEndpoint!,
         ...(resolvedKey ? { apiKey: resolvedKey } : {}),
-        sdk: `@tracedock/node@${TRACEDOCK_NODE_VERSION}`,
+        sdk: `@tracedock-dev/node@${TRACEDOCK_NODE_VERSION}`,
         ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
         ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
         ...(options.onError ? { onError: (err) => options.onError?.(err) } : {})

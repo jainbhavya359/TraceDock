@@ -1,4 +1,4 @@
-# @tracedock/node
+# @tracedock-dev/node
 
 Node.js telemetry SDK for [TraceDock](https://github.com/jainbhavya359/TraceDock) with `AsyncLocalStorage` trace propagation, **zero-wrapper automatic HTTP tracing** (uses Node 22's `process.getBuiltinModule("node:http")` so it stays Edge-bundler safe), Express middleware, and graceful shutdown flushing.
 
@@ -7,13 +7,13 @@ Node.js telemetry SDK for [TraceDock](https://github.com/jainbhavya359/TraceDock
 ## Install
 
 ```bash
-npm install @tracedock/node
+npm install @tracedock-dev/node
 ```
 
 ## Quick Start (2 lines)
 
 ```ts
-import { connectTraceDock } from "@tracedock/node";
+import { connectTraceDock } from "@tracedock-dev/node";
 
 // Auto-traces all incoming HTTP requests and sends a boot heartbeat.
 connectTraceDock({

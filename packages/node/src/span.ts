@@ -1,5 +1,5 @@
 /**
- * @tracedock/node — Span timing helpers (`startSpan` / `withSpan`).
+ * @tracedock-dev/node — Span timing helpers (`startSpan` / `withSpan`).
  *
  * Why `performance.now()` for duration + `Date.now()` for `start_ms`:
  * `performance.now()` is monotonic (immune to NTP clock jumps that can produce
@@ -15,7 +15,7 @@ import {
   type SpanEvent,
   type SpanKind,
   type TelemetryAttributes
-} from "@tracedock/core";
+} from "@tracedock-dev/core";
 import { getNodeTelemetry, type NodeTelemetryClient } from "./client.js";
 import { getActiveTrace, runWithTrace } from "./context.js";
 

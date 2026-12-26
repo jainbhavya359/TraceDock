@@ -63,19 +63,19 @@ export function ProjectSetupClient({
 
   const snippets = {
     nextjs: `// src/instrumentation.ts — zero-wrapper auto-tracing for all /api/* routes!
-import { connectTraceDock } from "@tracedock/nextjs";
+import { connectTraceDock } from "@tracedock-dev/nextjs";
 export const register = connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
-export { onRequestError } from "@tracedock/nextjs"; // optional: unhandled server errors
+export { onRequestError } from "@tracedock-dev/nextjs"; // optional: unhandled server errors
 
 // Optional: attach Mongoose ONCE in src/lib/db.ts for DB query waterfalls
 import mongoose from "mongoose";
-import { attachMongooseTelemetry } from "@tracedock/nextjs";
+import { attachMongooseTelemetry } from "@tracedock-dev/nextjs";
 attachMongooseTelemetry(mongoose);`,
     node: `// server.ts — zero-wrapper HTTP auto-tracing is enabled by default!
-import { connectTraceDock } from "@tracedock/node";
+import { connectTraceDock } from "@tracedock-dev/node";
 connectTraceDock({ key: process.env.TRACEDOCK_KEY! });`,
     browser: `// Any client layout / component (2 lines)
-import { initTraceDock } from "@tracedock/browser";
+import { initTraceDock } from "@tracedock-dev/browser";
 initTraceDock({ key: process.env.NEXT_PUBLIC_TRACEDOCK_KEY! });`
   };
 

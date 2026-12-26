@@ -21,8 +21,8 @@
     "seed": "tsup --config scripts/tsup.config.ts && node scripts/dist/seed.js",
     "demo": "tsup --config apps/demo/tsup.config.ts && node apps/demo/dist/server.js",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
-    "pack:sdks": "npm run build --workspace=@tracedock/core && npm run build --workspace=@tracedock/node && npm run build --workspace=@tracedock/nextjs && npm run build --workspace=@tracedock/browser && npm pack --dry-run --workspace=@tracedock/core && npm pack --dry-run --workspace=@tracedock/node && npm pack --dry-run --workspace=@tracedock/nextjs && npm pack --dry-run --workspace=@tracedock/browser",
-    "publish:sdks": "npm publish --access public --workspace=@tracedock/core && npm publish --access public --workspace=@tracedock/node && npm publish --access public --workspace=@tracedock/nextjs && npm publish --access public --workspace=@tracedock/browser"
+    "pack:sdks": "npm run build --workspace=@tracedock-dev/core && npm run build --workspace=@tracedock-dev/node && npm run build --workspace=@tracedock-dev/nextjs && npm run build --workspace=@tracedock-dev/browser && npm pack --dry-run --workspace=@tracedock-dev/core && npm pack --dry-run --workspace=@tracedock-dev/node && npm pack --dry-run --workspace=@tracedock-dev/nextjs && npm pack --dry-run --workspace=@tracedock-dev/browser",
+    "publish:sdks": "npm publish --access public --workspace=@tracedock-dev/core && npm publish --access public --workspace=@tracedock-dev/node && npm publish --access public --workspace=@tracedock-dev/nextjs && npm publish --access public --workspace=@tracedock-dev/browser"
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",

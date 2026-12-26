@@ -1,9 +1,9 @@
 /**
- * @tracedock/nextjs — Mongoose auto-instrumentation plugin.
+ * @tracedock-dev/nextjs — Mongoose auto-instrumentation plugin.
  *
  * Fixes three real-world bugs common in ad-hoc Mongoose telemetry:
  * 1. **Orphan DB logs:** Automatically attaches `trace_id` & `parent_span_id`
- *    via `@tracedock/node`'s `AsyncLocalStorage` so every query appears inside
+ *    via `@tracedock-dev/node`'s `AsyncLocalStorage` so every query appears inside
  *    the request's trace waterfall.
  * 2. **Hidden N+1 bursts:** Records *all* DB spans inside an active trace (not
  *    just `> 100ms` queries), so 40 × 12ms queries stand out immediately.
@@ -11,10 +11,10 @@
  *    collection names for Queries, Documents (`save`), and Aggregates, and
  *    captures failed/rejected queries via Mongoose's 3-arg error post hook.
  *
- * Uses structural types so `@tracedock/nextjs` works cleanly across Mongoose
+ * Uses structural types so `@tracedock-dev/nextjs` works cleanly across Mongoose
  * 7/8/9+ without bundling or pinning a Mongoose dependency.
  */
-import { startSpan, type ActiveSpanHandle, type NodeTelemetryClient } from "@tracedock/node";
+import { startSpan, type ActiveSpanHandle, type NodeTelemetryClient } from "@tracedock-dev/node";
 
 const QUERY_OPS = [
   "find",

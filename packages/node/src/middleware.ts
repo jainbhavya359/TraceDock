@@ -1,11 +1,11 @@
 /**
- * @tracedock/node — Express / Connect / generic Node HTTP middleware.
+ * @tracedock-dev/node — Express / Connect / generic Node HTTP middleware.
  *
  * Establishes the root `AsyncLocalStorage` trace context, echoes `x-trace-id`
  * and `traceparent` headers on the response, and emits the root HTTP span on
  * response finish/close with zero impact on host routing or error handling.
  */
-import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock/core";
+import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock-dev/core";
 import { getNodeTelemetry, type NodeTelemetryClient } from "./client.js";
 import { runWithTrace } from "./context.js";
 import { startSpan } from "./span.js";

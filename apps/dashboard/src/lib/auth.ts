@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Split API-key authentication & token-bucket rate limiting.
+ * @tracedock-dev/dashboard — Split API-key authentication & token-bucket rate limiting.
  *
  * Why split keys instead of one shared secret:
  * Browser code is public. A publishable ingest key MUST be write-only, origin-

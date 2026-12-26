@@ -17,7 +17,7 @@ describe("HttpTransport", () => {
     const transport = new HttpTransport({
       endpoint: "http://localhost:3000/api/v1/ingest",
       apiKey: "td_srv_test",
-      sdk: "@tracedock/node@0.1.0",
+      sdk: "@tracedock-dev/node@0.1.0",
       fetchImpl
     });
 

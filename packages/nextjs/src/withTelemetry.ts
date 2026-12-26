@@ -1,5 +1,5 @@
 /**
- * @tracedock/nextjs — Next.js App Router `withTelemetry` & `instrumentation.ts` helpers.
+ * @tracedock-dev/nextjs — Next.js App Router `withTelemetry` & `instrumentation.ts` helpers.
  *
  * Fixes three real-world Next.js serverless pain points:
  * 1. **Unlinked `trace_id`s:** Wraps the handler in `AsyncLocalStorage` so every
@@ -11,7 +11,7 @@
  * 3. **Stack-trace leakage:** Returns a safe generic 500 JSON payload in
  *    production while capturing the full fingerprinted error server-side.
  */
-import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock/core";
+import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock-dev/core";
 import {
   connectTraceDock as connectNodeTraceDock,
   getActiveTrace,
@@ -24,7 +24,7 @@ import {
   type AutoHttpTracingOptions,
   type NodeTelemetryClient,
   type NodeTelemetryOptions
-} from "@tracedock/node";
+} from "@tracedock-dev/node";
 
 export const TRACEDOCK_NEXTJS_VERSION = "0.1.0";
 
@@ -257,9 +257,9 @@ export function createInstrumentationRegister(options: NodeTelemetryOptions) {
  * 2-line Next.js App Router setup for `src/instrumentation.ts`:
  *
  * ```ts
- * import { connectTraceDock } from "@tracedock/nextjs";
+ * import { connectTraceDock } from "@tracedock-dev/nextjs";
  * export const register = connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
- * export { onRequestError } from "@tracedock/nextjs"; // optional: capture unhandled server errors
+ * export { onRequestError } from "@tracedock-dev/nextjs"; // optional: capture unhandled server errors
  * ```
  *
  * Automatically skips the Edge runtime, initializes shared global telemetry,
@@ -312,7 +312,7 @@ export interface NextRequestErrorContext {
  * automatically without wrapping individual handlers:
  *
  * ```ts
- * export { onRequestError } from "@tracedock/nextjs";
+ * export { onRequestError } from "@tracedock-dev/nextjs";
  * ```
  */
 export function onRequestError(

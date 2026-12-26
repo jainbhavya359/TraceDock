@@ -4,10 +4,10 @@
     "noEmit": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": {
-      "@tracedock/core": ["../../packages/core/src/index.ts"],
-      "@tracedock/node": ["../../packages/node/src/index.ts"],
-      "@tracedock/nextjs": ["../../packages/nextjs/src/index.ts"],
-      "@tracedock/browser": ["../../packages/browser/src/index.ts"]
+      "@tracedock-dev/core": ["../../packages/core/src/index.ts"],
+      "@tracedock-dev/node": ["../../packages/node/src/index.ts"],
+      "@tracedock-dev/nextjs": ["../../packages/nextjs/src/index.ts"],
+      "@tracedock-dev/browser": ["../../packages/browser/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

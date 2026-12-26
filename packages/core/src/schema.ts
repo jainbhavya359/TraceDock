@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Canonical event schema & runtime validation.
+ * @tracedock-dev/core — Canonical event schema & runtime validation.
  *
  * Why a single strict discriminated union shared by SDK + ingestion server:
  * 1. Prevents "unindexed metadata blob" sprawl (a major pain point in ad-hoc

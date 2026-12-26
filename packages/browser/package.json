@@ -1,5 +1,5 @@
 {
-  "name": "@tracedock/browser",
+  "name": "@tracedock-dev/browser",
   "version": "0.1.0",
   "description": "Lightweight (<3KB gzipped) browser telemetry SDK for page views, Core Web Vitals, JS errors, and sendBeacon flushing.",
   "license": "MIT",

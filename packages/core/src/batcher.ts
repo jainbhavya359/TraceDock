@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Bounded async batching queue.
+ * @tracedock-dev/core — Bounded async batching queue.
  *
  * Why batch & bound the queue:
  * 1. Sending 1 HTTP request per DB span multiplies outbound latency and sockets.

@@ -1,5 +1,5 @@
 /**
- * @tracedock/node — Zero-wrapper automatic HTTP request tracing.
+ * @tracedock-dev/node — Zero-wrapper automatic HTTP request tracing.
  *
  * Patches `http.Server.prototype.emit` idempotently (via `Symbol.for` on
  * `globalThis`) so every incoming Node/Next.js/Express request automatically
@@ -16,7 +16,7 @@
  * - Coordinates with `withTelemetry()` via `hasAutoHttpRoot` to avoid duplicate spans.
  */
 import type * as HttpTypes from "node:http";
-import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock/core";
+import { extractTraceContext, formatTraceparent, generateSpanId } from "@tracedock-dev/core";
 import { getNodeTelemetry, type NodeTelemetryClient } from "./client.js";
 import { runWithTrace } from "./context.js";
 import { startSpan, type ActiveSpanHandle } from "./span.js";

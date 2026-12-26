@@ -1,5 +1,5 @@
 /**
- * @tracedock/core — Head-based + signal-preserving sampler.
+ * @tracedock-dev/core — Head-based + signal-preserving sampler.
  *
  * Why sample deterministically by `trace_id`:
  * Random per-span sampling shreds request waterfalls (keeping 1 DB query while

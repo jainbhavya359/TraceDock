@@ -1,7 +1,7 @@
 /**
- * @tracedock/browser — Safe ID & session storage helpers.
+ * @tracedock-dev/browser — Safe ID & session storage helpers.
  *
- * Self-contained (zero imports from `@tracedock/core`) so the gzipped browser
+ * Self-contained (zero imports from `@tracedock-dev/core`) so the gzipped browser
  * bundle stays strictly `< 5KB`.
  */
 
@@ -69,7 +69,7 @@ export function getSessionId(now = Date.now()): string {
 }
 
 /**
- * Compact 16-hex FNV-1a fingerprint matching `@tracedock/core` normalization
+ * Compact 16-hex FNV-1a fingerprint matching `@tracedock-dev/core` normalization
  * intent while keeping the browser bundle tiny.
  */
 export function quickFingerprint(name: string, msg: string, stack = ""): string {

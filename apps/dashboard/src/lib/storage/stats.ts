@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Accurate percentile & retention cohort math.
+ * @tracedock-dev/dashboard — Accurate percentile & retention cohort math.
  *
  * Why keep stats pure & separate from SQL:
  * 1. SQLite lacks native `PERCENTILE_CONT` (and averaging per-minute averages

@@ -18,10 +18,10 @@ TraceDock Ingestion API (/api/v1/ingest)
 
 | Package | Purpose | Size / Runtime |
 |---|---|---|
-| [`@tracedock/core`](packages/core/README.md) | Shared schema, W3C `traceparent` IDs, PII redaction, fingerprinting, sampling, batcher, transport. | Zero deps |
-| [`@tracedock/node`](packages/node/README.md) | `AsyncLocalStorage` propagation, zero-wrapper HTTP auto-tracing, Express middleware. | Node `>= 22` (Edge-bundler safe) |
-| [`@tracedock/nextjs`](packages/nextjs/README.md) | `connectTraceDock` (`instrumentation.ts`), `onRequestError`, `after()` flush, Mongoose/`fetch` plugins. | Node `>= 22`, optional `next` / `mongoose` |
-| [`@tracedock/browser`](packages/browser/README.md) | Page views, SPA routes, Core Web Vitals (`TTFB`, `LCP`, `INP`, `CLS`), JS errors, `sendBeacon`. | Zero deps, `~2.7 KB` gzipped |
+| [`@tracedock-dev/core`](packages/core/README.md) | Shared schema, W3C `traceparent` IDs, PII redaction, fingerprinting, sampling, batcher, transport. | Zero deps |
+| [`@tracedock-dev/node`](packages/node/README.md) | `AsyncLocalStorage` propagation, zero-wrapper HTTP auto-tracing, Express middleware. | Node `>= 22` (Edge-bundler safe) |
+| [`@tracedock-dev/nextjs`](packages/nextjs/README.md) | `connectTraceDock` (`instrumentation.ts`), `onRequestError`, `after()` flush, Mongoose/`fetch` plugins. | Node `>= 22`, optional `next` / `mongoose` |
+| [`@tracedock-dev/browser`](packages/browser/README.md) | Page views, SPA routes, Core Web Vitals (`TTFB`, `LCP`, `INP`, `CLS`), JS errors, `sendBeacon`. | Zero deps, `~2.7 KB` gzipped |
 
 ---
 
@@ -37,7 +37,7 @@ npm.cmd install
 npm.cmd run build --workspaces --if-present
 
 # 3. Start the dashboard on http://localhost:3001
-npm.cmd run dev --workspace=@tracedock/dashboard
+npm.cmd run dev --workspace=@tracedock-dev/dashboard
 ```
 
 *(In **Git Bash** / macOS / Linux, use `npm` instead of `npm.cmd`.)*
@@ -56,9 +56,9 @@ npm.cmd run dev --workspace=@tracedock/dashboard
 
 **Once published to npm:**
 ```bash
-npm install @tracedock/nextjs @tracedock/browser   # Next.js App Router (full-stack)
+npm install @tracedock-dev/nextjs @tracedock-dev/browser   # Next.js App Router (full-stack)
 # or
-npm install @tracedock/node @tracedock/browser     # Node.js / Express + browser
+npm install @tracedock-dev/node @tracedock-dev/browser     # Node.js / Express + browser
 ```
 
 **Before first npm publish (local workspace or vendored `.tgz`):**
@@ -66,10 +66,10 @@ npm install @tracedock/node @tracedock/browser     # Node.js / Express + browser
   ```json
   {
     "dependencies": {
-      "@tracedock/core": "file:../tracedock/packages/core",
-      "@tracedock/node": "file:../tracedock/packages/node",
-      "@tracedock/nextjs": "file:../tracedock/packages/nextjs",
-      "@tracedock/browser": "file:../tracedock/packages/browser"
+      "@tracedock-dev/core": "file:../tracedock/packages/core",
+      "@tracedock-dev/node": "file:../tracedock/packages/node",
+      "@tracedock-dev/nextjs": "file:../tracedock/packages/nextjs",
+      "@tracedock-dev/browser": "file:../tracedock/packages/browser"
     }
   }
   ```
@@ -77,12 +77,12 @@ npm install @tracedock/node @tracedock/browser     # Node.js / Express + browser
   Run from **`tracedock/`** (PowerShell uses `npm.cmd`; Git Bash uses `npm`):
   ```powershell
   npm.cmd run build --workspaces --if-present
-  npm.cmd pack --workspace=@tracedock/core --pack-destination "path\to\your-app\vendor"
-  npm.cmd pack --workspace=@tracedock/node --pack-destination "path\to\your-app\vendor"
-  npm.cmd pack --workspace=@tracedock/nextjs --pack-destination "path\to\your-app\vendor"
-  npm.cmd pack --workspace=@tracedock/browser --pack-destination "path\to\your-app\vendor"
+  npm.cmd pack --workspace=@tracedock-dev/core --pack-destination "path\to\your-app\vendor"
+  npm.cmd pack --workspace=@tracedock-dev/node --pack-destination "path\to\your-app\vendor"
+  npm.cmd pack --workspace=@tracedock-dev/nextjs --pack-destination "path\to\your-app\vendor"
+  npm.cmd pack --workspace=@tracedock-dev/browser --pack-destination "path\to\your-app\vendor"
   ```
-  > **Gotcha when updating existing `0.1.0` tarballs:** `package-lock.json` caches the `sha512` integrity hash of each `.tgz`, so plain `npm install` can keep unpacking stale cached tarballs. Update the lockfile hashes (or bump versions / delete `node_modules/@tracedock` after updating hashes) before restarting your app.
+  > **Gotcha when updating existing `0.1.0` tarballs:** `package-lock.json` caches the `sha512` integrity hash of each `.tgz`, so plain `npm install` can keep unpacking stale cached tarballs. Update the lockfile hashes (or bump versions / delete `node_modules/@tracedock-dev` after updating hashes) before restarting your app.
 
 ### Step B — Add environment variables to your app
 
@@ -102,7 +102,7 @@ TRACEDOCK_ENDPOINT=http://localhost:3001/api/v1/ingest
 
 1. **`src/instrumentation.ts`** — sends an instant `Connected` ping **and** automatically traces every `/api/*` route with normalized paths (`/api/orders/[id]`):
    ```ts
-   import { connectTraceDock } from "@tracedock/nextjs";
+   import { connectTraceDock } from "@tracedock-dev/nextjs";
 
    export const register = connectTraceDock({
      key: process.env.TRACEDOCK_KEY!,
@@ -110,14 +110,14 @@ TRACEDOCK_ENDPOINT=http://localhost:3001/api/v1/ingest
    });
 
    // Optional (Next.js 15+): capture unhandled route/render errors automatically
-   export { onRequestError } from "@tracedock/nextjs";
+   export { onRequestError } from "@tracedock-dev/nextjs";
    ```
-   *(Edge-safe: `@tracedock/node` loads `node:http` via Node 22's `process.getBuiltinModule("node:http")` so Turbopack/Webpack Edge compilation never errors on `instrumentation.ts`. Opt out with `autoTrace: false` or widen with `autoTrace: { pathPrefix: "/" }`.)*
+   *(Edge-safe: `@tracedock-dev/node` loads `node:http` via Node 22's `process.getBuiltinModule("node:http")` so Turbopack/Webpack Edge compilation never errors on `instrumentation.ts`. Opt out with `autoTrace: false` or widen with `autoTrace: { pathPrefix: "/" }`.)*
 
 2. **`next.config.ts`** (recommended) — keep server SDKs external so all chunks share one singleton:
    ```ts
    const nextConfig = {
-     serverExternalPackages: ["@tracedock/core", "@tracedock/node", "@tracedock/nextjs"]
+     serverExternalPackages: ["@tracedock-dev/core", "@tracedock-dev/node", "@tracedock-dev/nextjs"]
    };
    export default nextConfig;
    ```
@@ -125,7 +125,7 @@ TRACEDOCK_ENDPOINT=http://localhost:3001/api/v1/ingest
 3. **Optional — Mongoose DB query waterfalls** (attach **once** in `src/lib/db.ts`, no need to wrap individual `route.ts` files):
    ```ts
    import mongoose from "mongoose";
-   import { attachMongooseTelemetry } from "@tracedock/nextjs";
+   import { attachMongooseTelemetry } from "@tracedock-dev/nextjs";
 
    attachMongooseTelemetry(mongoose);
    ```
@@ -136,7 +136,7 @@ TRACEDOCK_ENDPOINT=http://localhost:3001/api/v1/ingest
    // src/components/TraceDockProvider.tsx
    "use client";
    import { useEffect } from "react";
-   import { initTraceDock } from "@tracedock/browser";
+   import { initTraceDock } from "@tracedock-dev/browser";
 
    export function TraceDockProvider() {
      useEffect(() => {
@@ -158,7 +158,7 @@ TRACEDOCK_ENDPOINT=http://localhost:3001/api/v1/ingest
 #### Node.js / Express
 ```ts
 import express from "express";
-import { connectTraceDock } from "@tracedock/node";
+import { connectTraceDock } from "@tracedock-dev/node";
 
 // Auto-traces all incoming HTTP requests by default (opt out with `autoTrace: false`).
 connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
@@ -168,7 +168,7 @@ const app = express();
 
 #### Plain HTML / Vanilla JS
 ```html
-<script src="https://unpkg.com/@tracedock/browser/dist/index.global.js"></script>
+<script src="https://unpkg.com/@tracedock-dev/browser/dist/index.global.js"></script>
 <script>
   TraceDock.initTraceDock({ key: "td_prj_your_copied_key" });
 </script>
@@ -240,8 +240,8 @@ See [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for the security architecture
 |---|---|
 | **`Server API` stays waiting (`0 events`)** | Make sure TraceDock is running on `:3001` **before** starting your target app, and restart your target app after editing `.env` / `.env.local`. |
 | **`Connected` (pings only), `Traces` shows `0`** | If using vendored `.tgz` tarballs, verify `package-lock.json` integrity hashes match `vendor/*.tgz`, reinstall, delete `.next`, and restart. Trigger any `/api/*` route and wait ~3s. |
-| **`Users & Pages` / `Browser Web` stays `0`** | Install `@tracedock/browser`, render `<TraceDockProvider />` once in `src/app/layout.tsx`, confirm `NEXT_PUBLIC_TRACEDOCK_KEY` matches `TRACEDOCK_KEY`, delete `.next`, restart, and hard-refresh (`Ctrl+Shift+R`). |
-| **`__import_unsupported` for `http` in Next.js 16** | Upgrade to the latest `@tracedock/node` (uses Node 22's `process.getBuiltinModule("node:http")` instead of a static `import http from "node:http"`). |
+| **`Users & Pages` / `Browser Web` stays `0`** | Install `@tracedock-dev/browser`, render `<TraceDockProvider />` once in `src/app/layout.tsx`, confirm `NEXT_PUBLIC_TRACEDOCK_KEY` matches `TRACEDOCK_KEY`, delete `.next`, restart, and hard-refresh (`Ctrl+Shift+R`). |
+| **`__import_unsupported` for `http` in Next.js 16** | Upgrade to the latest `@tracedock-dev/node` (uses Node 22's `process.getBuiltinModule("node:http")` instead of a static `import http from "node:http"`). |
 | **`npm.cmd` fails in Git Bash / `npm` fails in PowerShell** | In **PowerShell** use `npm.cmd`; in **Git Bash** use `npm`. |
 | **`Last rejected request (HTTP 403)` on Setup** | Add the exact origin shown in the banner under **Allowed browser origins** and click **Save origins**. |
 | **`docker compose` cannot find `dockerDesktopLinuxEngine`** | Start **Docker Desktop** and wait until it shows **Engine running**, then re-run `docker compose up -d --build`. |
@@ -283,5 +283,5 @@ npm.cmd run typecheck   # All 6 workspaces
 npm.cmd run lint        # ESLint across apps, packages, and scripts
 npm.cmd run test        # Vitest (17 files, 56 tests)
 npm.cmd run pack:sdks   # Build + npm pack --dry-run for all 4 SDK packages
-npm.cmd run build --workspace=@tracedock/dashboard
+npm.cmd run build --workspace=@tracedock-dev/dashboard
 ```

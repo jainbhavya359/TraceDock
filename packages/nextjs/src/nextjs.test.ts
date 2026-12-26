@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ErrorEvent, SpanEvent, TelemetryEvent } from "@tracedock/core";
+import type { ErrorEvent, SpanEvent, TelemetryEvent } from "@tracedock-dev/core";
 import {
   NodeTelemetryClient,
   initNodeTelemetry,
@@ -7,7 +7,7 @@ import {
   resetNodeTelemetry,
   runWithTrace,
   startSpan
-} from "@tracedock/node";
+} from "@tracedock-dev/node";
 import {
   attachMongooseTelemetry,
   createTracedFetch,
@@ -79,7 +79,7 @@ function createFakeMongoose() {
   return mongoose;
 }
 
-describe("@tracedock/nextjs", () => {
+describe("@tracedock-dev/nextjs", () => {
   it("links HTTP route, Mongoose aggregate/error spans, and tracedFetch under one trace_id", async () => {
     const captured: TelemetryEvent[] = [];
     const client = new NodeTelemetryClient({

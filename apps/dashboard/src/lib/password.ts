@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Password hashing & cryptographically random tokens.
+ * @tracedock-dev/dashboard — Password hashing & cryptographically random tokens.
  *
  * Uses only Node's built-in `node:crypto` (zero external dependencies).
  * Passwords use salted `scrypt` verified with `timingSafeEqual`; session tokens

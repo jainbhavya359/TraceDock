@@ -1,5 +1,5 @@
 /**
- * @tracedock/browser — Zero-dependency Core Web Vitals collector.
+ * @tracedock-dev/browser — Zero-dependency Core Web Vitals collector.
  *
  * Uses native `PerformanceObserver` directly for LCP, INP, CLS, and TTFB so
  * we avoid adding the `web-vitals` package to our `<5KB` gzipped bundle.

@@ -150,7 +150,7 @@ export function ProjectsHubClient({
   }
 
   const snippet2Lines = createdKey
-    ? `// src/instrumentation.ts (2 lines — Next.js App Router)\nimport { connectTraceDock } from "@tracedock/nextjs";\nexport const register = connectTraceDock({ key: "${createdKey.key}" });`
+    ? `// src/instrumentation.ts (2 lines — Next.js App Router)\nimport { connectTraceDock } from "@tracedock-dev/nextjs";\nexport const register = connectTraceDock({ key: "${createdKey.key}" });`
     : "";
 
   return (

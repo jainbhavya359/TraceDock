@@ -93,7 +93,7 @@ export default async function HomePage() {
               <pre className="overflow-x-auto bg-[#0b0b0f] p-5 font-mono text-[12.5px] leading-relaxed text-[#e4e4e7]">
                 <span className="text-[#93c5fd]">import</span> {"{ connectTraceDock }"}{" "}
                 <span className="text-[#93c5fd]">from</span>{" "}
-                <span className="text-[#6ee7b7]">&quot;@tracedock/nextjs&quot;</span>;{"\n"}
+                <span className="text-[#6ee7b7]">&quot;@tracedock-dev/nextjs&quot;</span>;{"\n"}
                 <span className="text-[#93c5fd]">export const</span> register = connectTraceDock(
                 {"{"} key: process.env.TRACEDOCK_KEY! {"}"});
               </pre>

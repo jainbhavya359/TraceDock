@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { TRACEDOCK_PROTOCOL_VERSION, type SpanEvent } from "@tracedock/core";
+import { TRACEDOCK_PROTOCOL_VERSION, type SpanEvent } from "@tracedock-dev/core";
 import { ALERT_COOLDOWN_MS, evaluateProjectAlerts, validateWebhookUrl } from "./alerts";
 import { generateProjectKey, hashPassword } from "./password";
 import { SqliteTelemetryStore } from "./storage/sqlite";

@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Hot-reload-safe runtime singleton.
+ * @tracedock-dev/dashboard — Hot-reload-safe runtime singleton.
  *
  * Why attach to `globalThis`:
  * Next.js dev mode reloads route modules on edits. Keeping the SQLite

@@ -1,5 +1,5 @@
 /**
- * @tracedock/demo — Standalone runnable demo app wired with real TraceDock SDKs.
+ * @tracedock-dev/demo — Standalone runnable demo app wired with real TraceDock SDKs.
  *
  * Shows a real host application sending live traces, N+1 DB bursts, slow
  * aggregations, external call spans, and redacted errors to TraceDock Dashboard
@@ -11,15 +11,15 @@
  *   http://localhost:3000
  */
 import http from "node:http";
-import type { BatchSender } from "@tracedock/core";
+import type { BatchSender } from "@tracedock-dev/core";
 import {
   NodeTelemetryClient,
   withSpan,
   runWithTrace,
   getActiveTrace,
   type TraceContext
-} from "@tracedock/node";
-import { withTelemetry, createTracedFetch } from "@tracedock/nextjs";
+} from "@tracedock-dev/node";
+import { withTelemetry, createTracedFetch } from "@tracedock-dev/nextjs";
 
 const DEMO_PORT = Number(process.env.DEMO_PORT ?? 3000);
 const TRACEDOCK_ENDPOINT =

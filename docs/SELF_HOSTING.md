@@ -35,7 +35,7 @@ NEXT_PUBLIC_TRACEDOCK_ENDPOINT=https://obs.yourdomain.com/api/v1/ingest
 In your Next.js app's `next.config.ts`, keep the Node SDKs external so chunks share one global singleton:
 ```ts
 const nextConfig = {
-  serverExternalPackages: ["@tracedock/core", "@tracedock/node", "@tracedock/nextjs"]
+  serverExternalPackages: ["@tracedock-dev/core", "@tracedock-dev/node", "@tracedock-dev/nextjs"]
 };
 export default nextConfig;
 ```

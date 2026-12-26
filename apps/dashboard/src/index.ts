@@ -1,5 +1,5 @@
 /**
- * @tracedock/dashboard — Ingestion API, query API, storage adapter, and visual UI.
+ * @tracedock-dev/dashboard — Ingestion API, query API, storage adapter, and visual UI.
  */
 export const DASHBOARD_APP_NAME = "tracedock-dashboard";
 

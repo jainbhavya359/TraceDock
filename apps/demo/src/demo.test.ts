@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REDACTED, type ErrorEvent, type SpanEvent, type TelemetryEvent } from "@tracedock/core";
+import { REDACTED, type ErrorEvent, type SpanEvent, type TelemetryEvent } from "@tracedock-dev/core";
 import { createDemoClient, createDemoHandlers } from "./server";
 
 describe("demo app integration", () => {
