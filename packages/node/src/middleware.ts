@@ -84,6 +84,8 @@ export function createHttpMiddleware(options: HttpMiddlewareOptions = {}) {
         const span = startSpan({
           name: `${method} ${route}`,
           kind: "http",
+          spanId: rootSpanId,
+          parentSpanId: extracted.parentSpanId,
           httpMethod: method,
           route,
           client

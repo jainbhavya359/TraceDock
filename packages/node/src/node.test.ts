@@ -1,11 +1,17 @@
 import { EventEmitter } from "node:events";
-import { describe, expect, it } from "vitest";
+import http from "node:http";
+import { afterEach, describe, expect, it } from "vitest";
 import type { SpanEvent, TelemetryEvent } from "@tracedock/core";
 import {
   NodeTelemetryClient,
   createHttpMiddleware,
   getActiveTrace,
   getOutgoingTraceHeaders,
+  installAutoHttpTracing,
+  isAutoHttpTracingInstalled,
+  normalizeRoutePath,
+  resetAutoHttpTracing,
+  resetNodeTelemetry,
   runWithTrace,
   setTraceUser,
   withSpan
@@ -122,5 +128,88 @@ describe("@tracedock/node", () => {
     expect(root.route).toBe("/api/orders");
     expect(root.http_status).toBe(201);
     expect(root.session_id).toBe("sess_99");
+  });
+
+  describe("auto-http tracing", () => {
+    afterEach(() => {
+      resetAutoHttpTracing();
+      resetNodeTelemetry();
+    });
+
+    it("normalizes dynamic ID segments to [id]", () => {
+      expect(normalizeRoutePath("/api/orders/507f1f77bcf86cd799439011")).toBe("/api/orders/[id]");
+      expect(
+        normalizeRoutePath("/api/users/550e8400-e29b-41d4-a716-446655440000/posts/42")
+      ).toBe("/api/users/[id]/posts/[id]");
+      expect(
+        normalizeRoutePath("/api/tokens/0123456789abcdef0123456789abcdef")
+      ).toBe("/api/tokens/[id]");
+      expect(normalizeRoutePath("/api/health")).toBe("/api/health");
+      expect(normalizeRoutePath("/")).toBe("/");
+    });
+
+    it("auto-traces HTTP requests, skips static/ingest paths, and links child spans", async () => {
+      const captured: TelemetryEvent[] = [];
+      const client = new NodeTelemetryClient({
+        service: "auto-api",
+        sender: async (events) => {
+          captured.push(...events);
+          return true;
+        }
+      });
+
+      expect(installAutoHttpTracing({ client, pathPrefix: "/api/" })).toBe(true);
+      expect(installAutoHttpTracing({ client, pathPrefix: "/api/" })).toBe(false);
+      expect(isAutoHttpTracingInstalled()).toBe(true);
+
+      const server = http.createServer((req, res) => {
+        if (req.url?.startsWith("/api/orders/")) {
+          void withSpan({ name: "db.findOne orders", kind: "db", client }, async () => {
+            await new Promise((r) => setTimeout(r, 2));
+          }).then(() => {
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify({ ok: true }));
+          });
+          return;
+        }
+        res.writeHead(200);
+        res.end("ok");
+      });
+
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const addr = server.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/api/orders/507f1f77bcf86cd799439011`);
+        expect(res.status).toBe(200);
+        const echoedTraceId = res.headers.get("x-trace-id");
+        expect(echoedTraceId).toMatch(/^[0-9a-f]{32}$/);
+        expect(res.headers.get("traceparent")).toContain(echoedTraceId!);
+
+        // Should be skipped (self-ingest, Next static assets, non-/api/ path)
+        await fetch(`http://127.0.0.1:${port}/api/v1/ingest`);
+        await fetch(`http://127.0.0.1:${port}/_next/static/chunk.js`);
+        await fetch(`http://127.0.0.1:${port}/about`);
+
+        await new Promise((r) => setTimeout(r, 15));
+        await client.flush();
+
+        const spans = captured.filter((e): e is SpanEvent => e.type === "span");
+        expect(spans).toHaveLength(2);
+        const root = spans.find((s) => s.kind === "http");
+        const db = spans.find((s) => s.kind === "db");
+        expect(root?.trace_id).toBe(echoedTraceId);
+        expect(root?.route).toBe("/api/orders/[id]");
+        expect(root?.name).toBe("GET /api/orders/[id]");
+        expect(root?.http_status).toBe(200);
+        expect(root?.parent_span_id).toBeUndefined();
+        expect(db?.trace_id).toBe(echoedTraceId);
+        expect(db?.parent_span_id).toBe(root?.span_id);
+        expect(res.headers.get("traceparent")).toBe(`00-${echoedTraceId}-${root?.span_id}-01`);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
   });
 });

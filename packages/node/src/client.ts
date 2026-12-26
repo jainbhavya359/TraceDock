@@ -23,6 +23,7 @@ import {
   type TransportDiagnostics
 } from "@tracedock/core";
 import { getActiveTrace } from "./context.js";
+import { installAutoHttpTracing, type AutoHttpTracingOptions } from "./auto-http.js";
 
 export const TRACEDOCK_NODE_VERSION = "0.1.0";
 
@@ -265,14 +266,22 @@ export function installShutdownHooks(): void {
 
 /**
  * 2-line setup helper for Node/Express servers. Initializes telemetry with
- * sensible defaults, installs shutdown hooks, and emits a lightweight
- * `tracedock.connected` heartbeat so the dashboard verifies connection right away.
+ * sensible defaults, installs shutdown hooks, enables zero-wrapper HTTP
+ * auto-tracing by default (`autoTrace: false` to opt out), and emits a
+ * lightweight `tracedock.connected` heartbeat so the dashboard verifies
+ * connection right away.
  */
 export function connectTraceDock(
-  options: NodeTelemetryOptions & { sendPing?: boolean | undefined }
+  options: NodeTelemetryOptions & {
+    sendPing?: boolean | undefined;
+    autoTrace?: boolean | AutoHttpTracingOptions | undefined;
+  }
 ): NodeTelemetryClient {
   const client = initNodeTelemetry(options);
   installShutdownHooks();
+  if (options.autoTrace !== false) {
+    installAutoHttpTracing(typeof options.autoTrace === "object" ? options.autoTrace : {});
+  }
   if (options.sendPing !== false) {
     client.record({
       v: TRACEDOCK_PROTOCOL_VERSION,

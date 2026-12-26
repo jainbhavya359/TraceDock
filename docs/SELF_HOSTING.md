@@ -29,6 +29,15 @@ In your deployed app's environment variables:
 TRACEDOCK_KEY=td_prj_your_project_key
 NEXT_PUBLIC_TRACEDOCK_KEY=td_prj_your_project_key
 TRACEDOCK_ENDPOINT=https://obs.yourdomain.com/api/v1/ingest
+NEXT_PUBLIC_TRACEDOCK_ENDPOINT=https://obs.yourdomain.com/api/v1/ingest
+```
+
+In your Next.js app's `next.config.ts`, keep the Node SDKs external so chunks share one global singleton:
+```ts
+const nextConfig = {
+  serverExternalPackages: ["@tracedock/core", "@tracedock/node", "@tracedock/nextjs"]
+};
+export default nextConfig;
 ```
 
 Add `https://your-app.vercel.app` (exact origin, no trailing slash) under **Allowed browser origins** on the project's **Setup** tab.

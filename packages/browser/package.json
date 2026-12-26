@@ -1,11 +1,35 @@
 {
   "name": "@tracedock/browser",
   "version": "0.1.0",
-  "description": "Lightweight (<5KB gzipped) browser telemetry SDK for page views, Web Vitals, errors, and sendBeacon flushing.",
+  "description": "Lightweight (<3KB gzipped) browser telemetry SDK for page views, Core Web Vitals, JS errors, and sendBeacon flushing.",
+  "license": "MIT",
+  "homepage": "https://github.com/jainbhavya359/TraceDock#readme",
+  "bugs": {
+    "url": "https://github.com/jainbhavya359/TraceDock/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jainbhavya359/TraceDock.git",
+    "directory": "packages/browser"
+  },
+  "keywords": [
+    "telemetry",
+    "observability",
+    "web-vitals",
+    "page-views",
+    "browser",
+    "tracedock"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/index.global.js",
+  "jsdelivr": "./dist/index.global.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -13,7 +37,10 @@
       "require": "./dist/index.cjs"
     }
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit"

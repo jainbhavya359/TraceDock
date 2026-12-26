@@ -62,19 +62,18 @@ export function ProjectSetupClient({
   const keyDisplay = freshKey ?? `${project.keyPrefix}••••••••••••`;
 
   const snippets = {
-    nextjs: `// 1) src/instrumentation.ts (2 lines — sends instant Connected ping!)
+    nextjs: `// src/instrumentation.ts — zero-wrapper auto-tracing for all /api/* routes!
 import { connectTraceDock } from "@tracedock/nextjs";
 export const register = connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
+export { onRequestError } from "@tracedock/nextjs"; // optional: unhandled server errors
 
-// 2) Optional: wrap API routes you want traced
-import { withTelemetry } from "@tracedock/nextjs";
-export const GET = withTelemetry(async () => Response.json({ ok: true }), { route: "/api/example" });`,
-    node: `// 1) server.ts (2 lines)
-import { connectTraceDock, createHttpMiddleware } from "@tracedock/node";
-connectTraceDock({ key: process.env.TRACEDOCK_KEY! });
-
-// 2) Attach before routes
-app.use(createHttpMiddleware());`,
+// Optional: attach Mongoose ONCE in src/lib/db.ts for DB query waterfalls
+import mongoose from "mongoose";
+import { attachMongooseTelemetry } from "@tracedock/nextjs";
+attachMongooseTelemetry(mongoose);`,
+    node: `// server.ts — zero-wrapper HTTP auto-tracing is enabled by default!
+import { connectTraceDock } from "@tracedock/node";
+connectTraceDock({ key: process.env.TRACEDOCK_KEY! });`,
     browser: `// Any client layout / component (2 lines)
 import { initTraceDock } from "@tracedock/browser";
 initTraceDock({ key: process.env.NEXT_PUBLIC_TRACEDOCK_KEY! });`

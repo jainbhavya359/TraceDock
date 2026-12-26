@@ -23,6 +23,10 @@ export interface SpanOptions {
   name: string;
   kind: SpanKind;
   client?: NodeTelemetryClient | undefined;
+  /** Optional explicit span ID (used by root HTTP adapters so `traceparent` matches `span_id`). */
+  spanId?: string | undefined;
+  /** Optional explicit parent span ID (overrides `getActiveTrace().spanId` when creating root spans). */
+  parentSpanId?: string | undefined;
   httpMethod?: string | undefined;
   route?: string | undefined;
   dbSystem?: string | undefined;
@@ -38,6 +42,7 @@ export interface ActiveSpanHandle {
   parentSpanId: string | undefined;
   setStatus(status: "ok" | "error", error?: unknown): void;
   setHttpStatus(statusCode: number): void;
+  setRoute?(route: string, name?: string): void;
   setAttribute(key: string, value: string | number | boolean | null): void;
   end(): void;
 }
@@ -49,12 +54,15 @@ export function startSpan(options: SpanOptions): ActiveSpanHandle {
   const client = options.client ?? getNodeTelemetry();
   const parent = getActiveTrace();
   const traceId = parent?.traceId ?? generateTraceId();
-  const spanId = generateSpanId();
-  const parentSpanId = parent?.spanId;
+  const spanId = options.spanId ?? generateSpanId();
+  const parentSpanId =
+    options.spanId !== undefined ? options.parentSpanId : (options.parentSpanId ?? parent?.spanId);
   const startWallMs = Date.now();
   const startPerf = performance.now();
 
   let ended = false;
+  let route = options.route;
+  let spanName = options.name;
   let status: "ok" | "error" = "ok";
   let httpStatus: number | undefined;
   let errorMessage: string | undefined;
@@ -74,13 +82,17 @@ export function startSpan(options: SpanOptions): ActiveSpanHandle {
           errorName: err.name || "Error",
           message: err.message,
           stack: err.stack,
-          route: options.route
+          route
         });
       }
     },
     setHttpStatus(statusCode) {
       httpStatus = statusCode;
       if (statusCode >= 500) status = "error";
+    },
+    setRoute(nextRoute, nextName) {
+      if (nextRoute) route = nextRoute;
+      if (nextName) spanName = nextName;
     },
     setAttribute(key, value) {
       attrs[key] = value;
@@ -98,7 +110,7 @@ export function startSpan(options: SpanOptions): ActiveSpanHandle {
         service: client.service,
         trace_id: traceId,
         span_id: spanId,
-        name: options.name,
+        name: spanName,
         kind: options.kind,
         start_ms: startWallMs,
         duration_ms: durationMs,
@@ -108,7 +120,7 @@ export function startSpan(options: SpanOptions): ActiveSpanHandle {
         ...(parent?.visitorId ? { visitor_id: parent.visitorId } : {}),
         ...(parent?.userId ? { user_id: parent.userId } : {}),
         ...(options.httpMethod ? { http_method: options.httpMethod } : {}),
-        ...(options.route ? { route: options.route } : {}),
+        ...(route ? { route } : {}),
         ...(httpStatus !== undefined ? { http_status: httpStatus } : {}),
         ...(options.dbSystem ? { db_system: options.dbSystem } : {}),
         ...(options.dbCollection ? { db_collection: options.dbCollection } : {}),

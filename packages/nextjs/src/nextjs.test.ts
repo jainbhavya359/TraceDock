@@ -1,9 +1,17 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ErrorEvent, SpanEvent, TelemetryEvent } from "@tracedock/core";
-import { NodeTelemetryClient } from "@tracedock/node";
+import {
+  NodeTelemetryClient,
+  initNodeTelemetry,
+  resetAutoHttpTracing,
+  resetNodeTelemetry,
+  runWithTrace,
+  startSpan
+} from "@tracedock/node";
 import {
   attachMongooseTelemetry,
   createTracedFetch,
+  onRequestError,
   withTelemetry,
   type MongooseSchemaLike
 } from "./index.js";
@@ -176,5 +184,86 @@ describe("@tracedock/nextjs", () => {
     const errEvent = captured.find((e): e is ErrorEvent => e.type === "error");
     expect(errEvent?.message).toBe("Sensitive internal DB failure");
     expect(errEvent?.trace_id).toBe(body.trace_id);
+  });
+
+  describe("auto-trace coordination and onRequestError", () => {
+    afterEach(() => {
+      resetAutoHttpTracing();
+      resetNodeTelemetry();
+    });
+
+    it("does not emit a duplicate HTTP span when hasAutoHttpRoot is active and refines route name", async () => {
+      const captured: TelemetryEvent[] = [];
+      const client = new NodeTelemetryClient({
+        service: "next-app",
+        sender: async (events) => {
+          captured.push(...events);
+          return true;
+        }
+      });
+
+      const handler = withTelemetry(
+        async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+        { client, route: "/api/orders/[id]", scheduleFlush: vi.fn() }
+      );
+
+      let autoSpan = undefined as ReturnType<typeof startSpan> | undefined;
+      const res = await runWithTrace(
+        {
+          traceId: "55555555555555555555555555555555",
+          spanId: "6666666666666666",
+          hasAutoHttpRoot: true,
+          updateAutoRoute: (explicitRoute) => {
+            autoSpan?.setRoute?.(explicitRoute, `GET ${explicitRoute}`);
+          }
+        },
+        async () => {
+          autoSpan = startSpan({
+            name: "GET /api/orders/123",
+            kind: "http",
+            httpMethod: "GET",
+            route: "/api/orders/123",
+            client
+          });
+          const response = await handler(new Request("https://app.local/api/orders/123"));
+          autoSpan.setHttpStatus(response.status);
+          autoSpan.end();
+          return response;
+        }
+      );
+
+      expect(res.headers.get("x-trace-id")).toBe("55555555555555555555555555555555");
+      await client.flush();
+
+      const spans = captured.filter((e): e is SpanEvent => e.type === "span");
+      expect(spans).toHaveLength(1);
+      expect(spans[0]?.route).toBe("/api/orders/[id]");
+      expect(spans[0]?.name).toBe("GET /api/orders/[id]");
+    });
+
+    it("captures unhandled errors via onRequestError with normalized route", async () => {
+      const captured: TelemetryEvent[] = [];
+      const client = initNodeTelemetry({
+        service: "next-app",
+        sender: async (events) => {
+          captured.push(...events);
+          return true;
+        }
+      });
+
+      onRequestError(
+        new Error("Unhandled RSC boom"),
+        { path: "/orders/507f1f77bcf86cd799439011", method: "GET", headers: {} },
+        { routerKind: "App Router", routeType: "render" }
+      );
+
+      await client.flush();
+      const errEvent = captured.find((e): e is ErrorEvent => e.type === "error");
+      expect(errEvent?.message).toBe("Unhandled RSC boom");
+      expect(errEvent?.route).toBe("/orders/[id]");
+      expect(errEvent?.http_status).toBe(500);
+      expect(errEvent?.attributes?.["next.router_kind"]).toBe("App Router");
+      expect(errEvent?.attributes?.["next.route_type"]).toBe("render");
+    });
   });
 });

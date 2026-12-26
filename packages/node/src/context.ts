@@ -19,6 +19,10 @@ export interface TraceContext {
   visitorId?: string | undefined;
   userId?: string | undefined;
   sampled?: boolean | undefined;
+  /** Internal flag set when `installAutoHttpTracing` already created the root HTTP span. */
+  hasAutoHttpRoot?: boolean | undefined;
+  /** Optional updater allowing explicit `withTelemetry({ route })` to refine the auto root span. */
+  updateAutoRoute?: ((route: string) => void) | undefined;
 }
 
 const STORAGE_KEY = Symbol.for("tracedock.node.traceStorage");
